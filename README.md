@@ -108,6 +108,7 @@ This is a random creature generator.
 Along with the mappers and quest generator above, I plan on integrating all of these into a role-playing game at some point.
 For now, it's just fun to experiment with them to see what they come up with.
 This one is actually pretty complex and includes an extensive user interface for specific tweaks and calculations.
+It uses Three.JS as the renderer, so check out that website for specific 3D interaction instructions if desired.
 I'm pretty proud of this generator as it creates some really cool creatures, as far as I'm concerned!
 
 ---
