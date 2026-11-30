@@ -102,6 +102,16 @@ It's not quite as flashy as the terrain generator above but I'm still pleased wi
 
 ---
 
+### https://iq01.xo.je/x/creatures.html
+
+This is a random creature generator.
+Along with the mappers and quest generator above, I plan on integrating all of these into a role-playing game at some point.
+For now, it's just fun to experiment with them to see what they come up with.
+This one is actually pretty complex and includes an extensive user interface for specific tweaks and calculations.
+I'm pretty proud of this generator as it creates some really cool creatures, as far as I'm concerned!
+
+---
+
 ### https://zen-green.xo.je
 
 This is the homepage I designed for a Seattle-based marijuana retailer.
