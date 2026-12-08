@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Text Formatter</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: #1e1e2e;
+    color: #cdd6f4;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    padding: 12px 20px;
+    background: #181825;
+    border-bottom: 1px solid #313244;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  header h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #89b4fa;
+  }
+  .btn {
+    padding: 8px 18px;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-format {
+    background: #89b4fa;
+    color: #1e1e2e;
+  }
+  .btn-format:hover { background: #b4befe; }
+  .btn-clear {
+    background: #45475a;
+    color: #cdd6f4;
+  }
+  .btn-clear:hover { background: #585b70; }
+  .main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  .left {
+    flex: 2 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #313244;
+  }
+  .textbox-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 12px;
+  }
+  .textbox-wrap label {
+    font-size: 0.8rem;
+    color: #a6adc8;
+    margin-bottom: 4px;
+  }
+  textarea {
+    flex: 1;
+    width: 100%;
+    background: #11111b;
+    color: #cdd6f4;
+    border: 1px solid #313244;
+    border-radius: 8px;
+    padding: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    resize: none;
+    overflow: auto;
+    white-space: pre;
+    tab-size: 4;
+  }
+  textarea:focus {
+    outline: none;
+    border-color: #89b4fa;
+  }
+  .right {
+    flex: 1 1 0;
+    min-width: 280px;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    background: #181825;
+    overflow: hidden;
+  }
+  .right-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #313244;
+    font-size: 0.85rem;
+    color: #a6adc8;
+  }
+  .options-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+  }
+  .option {
+    background: #1e1e2e;
+    border: 1px solid #313244;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.15s;
+  }
+  .option:hover { border-color: #45475a; }
+  .option-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .option-top input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #89b4fa;
+    cursor: pointer;
+  }
+  .option-top label {
+    flex: 1;
+    font-size: 0.9rem;
+    cursor: pointer;
+    user-select: none;
+  }
+  .move-btns {
+    display: flex;
+    gap: 4px;
+  }
+  .move-btns button {
+    width: 28px;
+    height: 28px;
+    border: 1px solid #45475a;
+    background: #313244;
+    color: #cdd6f4;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    line-height: 1;
+  }
+  .move-btns button:hover { background: #45475a; }
+  .move-btns button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .option-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-left: 24px;
+  }
+  .option-controls select {
+    background: #11111b;
+    color: #cdd6f4;
+    border: 1px solid #45475a;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 0.85rem;
+  }
+  .option-controls label {
+    font-size: 0.8rem;
+    color: #a6adc8;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .hint {
+    font-size: 0.75rem;
+    color: #6c7086;
+    padding: 4px 16px 12px;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Text Formatter</h1>
+    <button class="btn btn-format" id="btnFormat">Format</button>
+    <button class="btn btn-clear" id="btnClear">Clear</button>
+  </header>
+  <div class="main">
+    <div class="left">
+      <div class="textbox-wrap">
+        <label for="inputText">Input</label>
+        <textarea id="inputText" placeholder="Paste or type your text here…" spellcheck="false"></textarea>
+      </div>
+      <div class="textbox-wrap">
+        <label for="outputText">Output</label>
+        <textarea id="outputText" placeholder="Formatted result appears here…" readonly spellcheck="false"></textarea>
+      </div>
+    </div>
+    <div class="right">
+      <div class="right-header">Options (drag order via ▲ ▼ — applied top → bottom)</div>
+      <div class="options-list" id="optionsList"></div>
+      <div class="hint">Checked options run in the order shown. Reorder with the arrows.</div>
+    </div>
+  </div>
+
+<script>
+const OPTIONS = [
+  {
+    id: 'commas',
+    label: 'Replace commas with linebreaks',
+    checked: false,
+    apply: (text) => text.replace(/,/g, '\n')
+  },
+  {
+    id: 'quotes',
+    label: 'Convert curly quotes to straight quotes',
+    checked: false,
+    apply: (text) => text
+      .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
+      .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+  },
+  {
+    id: 'colons',
+    label: 'Pad colons with a space before and after',
+    checked: false,
+    apply: (text) => text.replace(/\s*:\s*/g, ' : ')
+  },
+  {
+    id: 'tabs',
+    label: 'Replace tabs with spaces...',
+    checked: false,
+    controls: [
+      { type: 'select', id: 'tabSpaces', options: [2,3,4,5,6,7,8], default: 4, label: 'spaces' }
+    ],
+    apply: (text, ctrls) => {
+      const n = parseInt(ctrls.tabSpaces, 10) || 4;
+      return text.replace(/\t/g, ' '.repeat(n));
+    }
+  },
+  {
+    id: 'nonenglish',
+    label: 'Replace non-English characters with English equivalents',
+    checked: false,
+    apply: (text) => {
+      const map = {
+        'À':'A','Á':'A','Â':'A','Ã':'A','Ä':'A','Å':'A','Æ':'AE','Ç':'C',
+        'È':'E','É':'E','Ê':'E','Ë':'E','Ì':'I','Í':'I','Î':'I','Ï':'I',
+        'Ð':'D','Ñ':'N','Ò':'O','Ó':'O','Ô':'O','Õ':'O','Ö':'O','Ø':'O',
+        'Ù':'U','Ú':'U','Û':'U','Ü':'U','Ý':'Y','Þ':'TH','ß':'ss',
+        'à':'a','á':'a','â':'a','ã':'a','ä':'a','å':'a','æ':'ae','ç':'c',
+        'è':'e','é':'e','ê':'e','ë':'e','ì':'i','í':'i','î':'i','ï':'i',
+        'ð':'d','ñ':'n','ò':'o','ó':'o','ô':'o','õ':'o','ö':'o','ø':'o',
+        'ù':'u','ú':'u','û':'u','ü':'u','ý':'y','þ':'th','ÿ':'y',
+        'Ā':'A','ā':'a','Ă':'A','ă':'a','Ą':'A','ą':'a','Ć':'C','ć':'c',
+        'Ĉ':'C','ĉ':'c','Ċ':'C','ċ':'c','Č':'C','č':'c','Ď':'D','ď':'d',
+        'Đ':'D','đ':'d','Ē':'E','ē':'e','Ĕ':'E','ĕ':'e','Ė':'E','ė':'e',
+        'Ę':'E','ę':'e','Ě':'E','ě':'e','Ĝ':'G','ĝ':'g','Ğ':'G','ğ':'g',
+        'Ġ':'G','ġ':'g','Ģ':'G','ģ':'g','Ĥ':'H','ĥ':'h','Ħ':'H','ħ':'h',
+        'Ĩ':'I','ĩ':'i','Ī':'I','ī':'i','Ĭ':'I','ĭ':'i','Į':'I','į':'i',
+        'İ':'I','ı':'i','Ĳ':'IJ','ĳ':'ij','Ĵ':'J','ĵ':'j','Ķ':'K','ķ':'k',
+        'Ĺ':'L','ĺ':'l','Ļ':'L','ļ':'l','Ľ':'L','ľ':'l','Ŀ':'L','ŀ':'l',
+        'Ł':'L','ł':'l','Ń':'N','ń':'n','Ņ':'N','ņ':'n','Ň':'N','ň':'n',
+        'ŉ':'n','Ō':'O','ō':'o','Ŏ':'O','ŏ':'o','Ő':'O','ő':'o','Œ':'OE',
+        'œ':'oe','Ŕ':'R','ŕ':'r','Ŗ':'R','ŗ':'r','Ř':'R','ř':'r','Ś':'S',
+        'ś':'s','Ŝ':'S','ŝ':'s','Ş':'S','ş':'s','Š':'S','š':'s','Ţ':'T',
+        'ţ':'t','Ť':'T','ť':'t','Ŧ':'T','ŧ':'t','Ũ':'U','ũ':'u','Ū':'U',
+        'ū':'u','Ŭ':'U','ŭ':'u','Ů':'U','ů':'u','Ű':'U','ű':'u','Ų':'U',
+        'ų':'u','Ŵ':'W','ŵ':'w','Ŷ':'Y','ŷ':'y','Ÿ':'Y','Ź':'Z','ź':'z',
+        'Ż':'Z','ż':'z','Ž':'Z','ž':'z','ſ':'s'
+      };
+      return text.replace(/[^\x00-\x7F]/g, ch => map[ch] || ch);
+    }
+  },
+  {
+    id: 'bullets',
+    label: 'Replace bullets with...',
+    checked: false,
+    controls: [
+      { type: 'select', id: 'bulletPre', options: ['', '-', '[', '(', '{'], labels: ['(empty)', 'hyphen', '[', '(', '{'], default: '', label: 'prefix' },
+      { type: 'select', id: 'bulletMid', options: ['•', '+', '-', 'ID'], labels: ['bullet', '+', 'hyphen', 'ID'], default: '•', label: 'middle' },
+      { type: 'select', id: 'bulletSuf', options: ['', '-', ']', ')', '}'], labels: ['(empty)', 'hyphen', ']', ')', '}'], default: '', label: 'suffix' }
+    ],
+    apply: (text, ctrls) => {
+      const pre = ctrls.bulletPre || '';
+      const mid = ctrls.bulletMid || '•';
+      const suf = ctrls.bulletSuf || '';
+      let counter = 0;
+      // Match lines that start with optional whitespace + a common bullet character
+      return text.replace(/^(\s*)([•‣▪▫◦∙●○■□–—\-*+]|\d+[.)])(\s*)/gm, (match, ws, bullet, after) => {
+        counter++;
+        const middle = (mid === 'ID') ? String(counter) : mid;
+        return ws + pre + middle + suf + (after || ' ');
+      });
+    }
+  },
+  {
+    id: 'whitespace',
+    label: 'Replace whitespace with a single space',
+    checked: false,
+    apply: (text) => text.replace(/[ \t\f\v]+/g, ' ')
+  },
+  {
+    id: 'trim',
+    label: 'Trim lines (remove leading and trailing whitespace)',
+    checked: false,
+    apply: (text) => text.split('\n').map(l => l.trim()).join('\n')
+  },
+  {
+    id: 'sort',
+    label: 'Sort paragraphs alphabetically',
+    checked: false,
+    apply: (text) => {
+      const lines = text.split('\n');
+      // Keep empty lines in relative positions by sorting only non-empty
+      const nonEmpty = lines.filter(l => l.trim() !== '');
+      const sorted = [...nonEmpty].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+      let i = 0;
+      return lines.map(l => l.trim() === '' ? l : sorted[i++]).join('\n');
+    }
+  },
+  {
+    id: 'dedup',
+    label: 'Remove duplicate paragraphs',
+    checked: false,
+    apply: (text) => {
+      const lines = text.split('\n');
+      const seen = new Set();
+      return lines.filter(l => {
+        const key = l; // exact match (after previous transforms)
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).join('\n');
+    }
+  }
+];
+
+const listEl = document.getElementById('optionsList');
+
+function renderOptions() {
+  listEl.innerHTML = '';
+  OPTIONS.forEach((opt, idx) => {
+    const div = document.createElement('div');
+    div.className = 'option';
+    div.dataset.id = opt.id;
+
+    const top = document.createElement('div');
+    top.className = 'option-top';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = 'cb-' + opt.id;
+    cb.checked = opt.checked;
+    cb.addEventListener('change', () => { opt.checked = cb.checked; });
+
+    const lab = document.createElement('label');
+    lab.htmlFor = 'cb-' + opt.id;
+    lab.textContent = opt.label;
+
+    const moves = document.createElement('div');
+    moves.className = 'move-btns';
+
+    const up = document.createElement('button');
+    up.textContent = '▲';
+    up.title = 'Move up';
+    up.disabled = idx === 0;
+    up.addEventListener('click', () => moveOption(idx, -1));
+
+    const down = document.createElement('button');
+    down.textContent = '▼';
+    down.title = 'Move down';
+    down.disabled = idx === OPTIONS.length - 1;
+    down.addEventListener('click', () => moveOption(idx, 1));
+
+    moves.append(up, down);
+    top.append(cb, lab, moves);
+    div.append(top);
+
+    if (opt.controls) {
+      const ctrls = document.createElement('div');
+      ctrls.className = 'option-controls';
+      opt.controls.forEach(c => {
+        const wrap = document.createElement('label');
+        wrap.textContent = c.label + ': ';
+        const sel = document.createElement('select');
+        sel.id = c.id;
+        c.options.forEach((val, i) => {
+          const o = document.createElement('option');
+          o.value = val;
+          o.textContent = (c.labels && c.labels[i]) || String(val);
+          if (val === c.default) o.selected = true;
+          sel.append(o);
+        });
+        wrap.append(sel);
+        ctrls.append(wrap);
+      });
+      div.append(ctrls);
+    }
+
+    listEl.append(div);
+  });
+}
+
+function moveOption(from, delta) {
+  const to = from + delta;
+  if (to < 0 || to >= OPTIONS.length) return;
+  const [item] = OPTIONS.splice(from, 1);
+  OPTIONS.splice(to, 0, item);
+  renderOptions();
+}
+
+function getControlValues(opt) {
+  const vals = {};
+  if (opt.controls) {
+    opt.controls.forEach(c => {
+      const el = document.getElementById(c.id);
+      vals[c.id] = el ? el.value : c.default;
+    });
+  }
+  return vals;
+}
+
+document.getElementById('btnFormat').addEventListener('click', () => {
+  let text = document.getElementById('inputText').value;
+  // Apply in current visual order (OPTIONS array order)
+  OPTIONS.forEach(opt => {
+    if (opt.checked) {
+      const ctrls = getControlValues(opt);
+      text = opt.apply(text, ctrls);
+    }
+  });
+  document.getElementById('outputText').value = text;
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  document.getElementById('inputText').value = '';
+  document.getElementById('outputText').value = '';
+});
+
+renderOptions();
+</script>
+</body>
+</html>
