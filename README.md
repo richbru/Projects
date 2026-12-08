@@ -4,6 +4,9 @@ I have also worked on several more sites and applications but can't share those 
 
 You can also see some of my website work at the URLs below.
 The files listed above (if you are at https://github.com/richbru/Projects) are further samples of my work in other languages.
+Also, I have uploaded most of the files above; the hosting website I use is a free version and, well, you get what you pay for, so it's not always up.
+However, the HTML files should be able to be run in any modern browser.
+So first try clicking a link below but if it doesn't work, try the corresponding file above.
 
 If you view the source code of each project, you can see how my JavaScript coding has evolved over the years.
 The oldest project is the JavaScript Superset which I wrote in 2009.
