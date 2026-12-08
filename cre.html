@@ -1,0 +1,158 @@
+<?php
+?>
+
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cre!</title>
+    <style>
+        * {
+            font-family: sans-serif;
+            font-size: 12pt;
+        }
+
+        #content {
+            display: none;
+        }
+
+        #loader {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #loader #rot {
+            animation: loader 2s linear infinite;
+            border: 12px solid #0f0;
+            border-top-color: #090;
+            border-bottom-color: #090;
+            border-radius: 50%;
+            box-sizing: border-box;
+            display: inline-block;
+            height: 100px;
+            left: 50%;
+            margin: -75px 0 0 -50px;
+            padding: 0;
+            position: absolute;
+            top: 50%;
+            width: 100px;
+        }
+
+        #loader #lod {
+            color: #060;
+            font-size: 18pt;
+            font-weight: bold;
+            margin-top: 390px;
+            text-align: center;
+        }
+
+        @keyframes loader {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        h1,
+        h2 {
+            font-weight: bold;
+            margin-top: 0;
+        }
+
+        h1 {
+            color: #009;
+            font-size: 36pt;
+            margin-bottom: 0;
+        }
+
+        h2 {
+            font-size: 18pt;
+            margin-bottom: 15px;
+            padding-bottom: 5px;
+        }
+
+        button {
+            color: #009;
+            padding: 5px;
+            padding-left: 10px;
+            text-align: left;
+            width: 200px;
+        }
+
+        #cre {
+            border-top: solid 2px #000;
+            margin-top: 25px;
+            padding-top: 20px;
+        }
+
+        b {
+            color: #900;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+    </header>
+
+    <main>
+        <div id="loader">
+            <div id="rot"></div>
+            <div id="lod">Loading...</div>
+        </div>
+        <div id="content" style="display: none;">
+            <h1>Cre!</h1>
+            <h2>The Roleplaying Game Quest Generator</h2>
+            <button id="reg">Regenerate</button>
+            <br />
+            <div id="cre"></div>
+        </div>
+    </main>
+
+    <footer>
+    </footer>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="cre.js" defer></script>
+    <script defer>
+        const go = () => {
+            let name = ``;
+            for (let i = 0; i < 100; i++) {
+                name += `<hr/>${i + 1} :: prop: ${ProperName()}<br/>full: ${FullProperName()}<br/>place: ${PlaceName()}`;
+            }
+            return name;
+        };
+
+        const loader = $('#loader'),
+            cre = $('#cre'),
+            content = $('#content');
+
+        const main = () => {
+            loader.hide();
+            //cre.html(`${Cre()}<br/><br/>${go()}`);
+            cre.html(`${Cre()}`);
+            content.show();
+        };
+
+        setTimeout(() => {
+            $(document).ready(() => {
+                $('#reg').on('click', () => {
+                    //cre.html(`${Cre()}<br/><br/>${go()}`);
+                    cre.html(`${Cre()}`);
+                });
+                main();
+            });
+        }, 100);
+    </script>
+</body>
+
+</html>

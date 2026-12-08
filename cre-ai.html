@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Random Quest Generator</title>
+  <style>
+    :root {
+      --bg: #1a1a2e;
+      --parchment: #f4e4bc;
+      --ink: #2c1810;
+      --accent: #8b4513;
+      --gold: #c9a227;
+      --shadow: rgba(0,0,0,0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+      background: var(--bg);
+      background-image: 
+        radial-gradient(ellipse at 20% 50%, rgba(139,69,19,0.15) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%, rgba(201,162,39,0.1) 0%, transparent 40%);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    h1 {
+      color: var(--gold);
+      text-shadow: 0 2px 8px var(--shadow);
+      font-size: 2.2rem;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.25rem;
+      text-align: center;
+    }
+
+    .subtitle {
+      color: #a0a0b0;
+      font-size: 0.95rem;
+      margin-bottom: 1.75rem;
+      text-align: center;
+    }
+
+    .quest-card {
+      background: var(--parchment);
+      border: 3px solid var(--accent);
+      border-radius: 4px;
+      box-shadow: 
+        0 8px 24px var(--shadow),
+        inset 0 0 60px rgba(139,69,19,0.08);
+      max-width: 560px;
+      width: 100%;
+      padding: 2rem 2.25rem;
+      position: relative;
+      min-height: 280px;
+    }
+
+    .quest-card::before {
+      content: '';
+      position: absolute;
+      top: 8px; left: 8px; right: 8px; bottom: 8px;
+      border: 1px solid rgba(139,69,19,0.25);
+      pointer-events: none;
+    }
+
+    .quest-header {
+      text-align: center;
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .quest-header h2 {
+      font-size: 1.35rem;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .quest-body {
+      line-height: 1.65;
+      font-size: 1.1rem;
+    }
+
+    .quest-body p {
+      margin-bottom: 1rem;
+    }
+
+    .label {
+      font-weight: bold;
+      color: var(--accent);
+      display: block;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 0.2rem;
+    }
+
+    .waypoints {
+      margin: 1.1rem 0;
+      padding-left: 1.25rem;
+    }
+
+    .waypoints li {
+      margin-bottom: 0.35rem;
+    }
+
+    .completion {
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px dashed var(--accent);
+      font-style: italic;
+    }
+
+    .btn-row {
+      margin-top: 1.75rem;
+      display: flex;
+      gap: 0.75rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 1rem;
+      padding: 0.7rem 1.5rem;
+      border: 2px solid var(--gold);
+      background: linear-gradient(180deg, #3d2b1f 0%, #2a1a12 100%);
+      color: var(--gold);
+      cursor: pointer;
+      border-radius: 3px;
+      letter-spacing: 0.04em;
+      transition: all 0.2s ease;
+      box-shadow: 0 3px 8px var(--shadow);
+    }
+
+    button:hover {
+      background: linear-gradient(180deg, #5a3d28 0%, #3d2b1f 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 5px 12px var(--shadow);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #6b5a4a;
+      padding: 2.5rem 1rem;
+      font-style: italic;
+    }
+
+    footer {
+      margin-top: 2rem;
+      color: #6a6a7a;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>Random Quest Generator</h1>
+  <p class="subtitle">For tabletop role-playing games</p>
+
+  <div class="quest-card" id="questCard">
+    <div class="empty-state" id="emptyState">
+      Press the button below to generate a quest.
+    </div>
+    <div id="questContent" style="display:none;">
+      <div class="quest-header">
+        <h2 id="questTitle">Quest</h2>
+      </div>
+      <div class="quest-body">
+        <p>
+          <span class="label">Objective</span>
+          <span id="objective"></span>
+        </p>
+        <div id="waypointSection" style="display:none;">
+          <span class="label">Waypoints</span>
+          <ol class="waypoints" id="waypointList"></ol>
+        </div>
+        <p class="completion">
+          <span class="label">Completion</span>
+          <span id="completion"></span>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button id="generateBtn">Generate Quest</button>
+    <button id="copyBtn" style="display:none;">Copy to Clipboard</button>
+  </div>
+
+  <footer>Pure HTML · CSS · JavaScript — no dependencies</footer>
+
+  <script>
+    // ── Data tables ──────────────────────────────────────────────
+    const tasks = [
+      "Locate", "Retrieve", "Destroy", "Protect", "Escort", "Investigate",
+      "Deliver", "Capture", "Free", "Infiltrate", "Sabotage", "Negotiate with",
+      "Awaken", "Seal", "Purify", "Steal", "Guard", "Track", "Interrogate",
+      "Banish", "Restore", "Hide", "Trade for", "Decipher"
+    ];
+
+    const targets = [
+      "the Lost Crown of Aeloria",
+      "an ancient dragon egg",
+      "the Cursed Blade of Nightfall",
+      "the kidnapped heir of House Veylan",
+      "a vial of pure starlight",
+      "the Heart of the Mountain",
+      "the Shadow Lord's phylactery",
+      "a stolen grimoire of forbidden rites",
+      "the last living dryad of the Silverwood",
+      "the Orb of Eternal Winter",
+      "a sealed chest of royal treasure",
+      "the prophet's missing journal",
+      "the cursed mirror of Thalarion",
+      "a fragment of the Worldstone",
+      "the imprisoned fire elemental",
+      "the sacred chalice of the Sun Temple",
+      "the renegade archmage",
+      "a map to the sunken city",
+      "the Horn of the Ancients",
+      "the black pearl of the deep",
+      "the soul of a fallen hero",
+      "the blood of a pure-hearted giant",
+      "the key to the Vault of Echoes",
+      "the living statue of Queen Isara",
+      "a crate of alchemical reagents",
+      "the banner of the rebel legion",
+      "the last seed of the World Tree",
+      "the ghost of the old king",
+      "the twin blades of the twin princes",
+      "the crystal eye of the Beholder King"
+    ];
+
+    const locations = [
+      "the City of Eldoria",
+      "the Whispering Woods",
+      "Shadowfen Dungeon",
+      "the ruins of Highkeep",
+      "Mount Ashenpeak",
+      "the Sunken Temple of Lysara",
+      "Blackwater Marsh",
+      "the Ironspire Citadel",
+      "the Crystal Caverns",
+      "Stormhaven Port",
+      "the Forbidden Library of Nyx",
+      "the Frostbitten Wastes",
+      "Thornwall Castle",
+      "the Goblin Markets of Underdell",
+      "the Shattered Isles",
+      "the Temple of the Silent Choir",
+      "Redclaw Canyon",
+      "the Floating Gardens of Zephyr",
+      "the Catacombs of the First King",
+      "Moonveil Forest",
+      "the Burning Spires",
+      "Saltwind Harbor",
+      "the Labyrinth of Endless Doors",
+      "the Village of Hollowbrook",
+      "Dragonfall Crater",
+      "the Mirror Lake",
+      "the Obsidian Spire",
+      "the Haunted Mill of Raven's Rest",
+      "the Cloudreach Monastery",
+      "the Underdark Outpost of Vz'kath"
+    ];
+
+    const waypoints = [
+      "Cross the River of Souls at the old ferry",
+      "Pass through the Goblin Market without drawing steel",
+      "Climb the Spire of Echoes and claim a token from its peak",
+      "Negotiate safe passage with the riverfolk of the Blackwater",
+      "Survive a night in the Howling Caves",
+      "Locate the hidden trail marked by three stone owls",
+      "Bribe or outwit the toll-keeper of the Broken Bridge",
+      "Retrieve a guide from the hermit of Misty Hollow",
+      "Avoid the patrols of the Iron Legion along the ridge road",
+      "Solve the riddle of the Whispering Stones",
+      "Secure a boat at Saltwind Harbor before the tide turns",
+      "Find the secret entrance behind the waterfall",
+      "Deliver a sealed letter to the innkeeper at Thornwall",
+      "Gather three moonblossoms from the edge of the woods",
+      "Convince the dryads to open the living gate",
+      "Survive an ambush in Redclaw Canyon",
+      "Chart a course through the Shattered Isles using the old star-map",
+      "Rest at the Cloudreach Monastery and seek a blessing",
+      "Bypass the magical wards on the outer walls",
+      "Trade for supplies with the nomads of the Frostbitten Wastes",
+      "Light the signal fire on Beacon Hill",
+      "Descend into the Catacombs and find the first king's seal",
+      "Escort a caravan through bandit country",
+      "Decode the runes on the ancient milestone",
+      "Obtain a key from the blacksmith of Hollowbrook",
+      "Cross the Mirror Lake before the reflection spirits awaken",
+      "Bribe the gate guards of Ironspire with rare spices",
+      "Follow the trail of ash left by the fire elemental",
+      "Speak with the oracle at the Temple of the Silent Choir",
+      "Recover a lost pack mule from the marsh"
+    ];
+
+    const completionPhrases = [
+      "Return with the target itself as proof of success.",
+      "Bring back a unique token taken from the target.",
+      "Deliver a sealed letter confirming the deed is done.",
+      "Present the head (or equivalent remains) of the target.",
+      "Return with an item the target was known to possess.",
+      "Provide a magical imprint or scrying crystal showing the outcome.",
+      "Bring a witness who can attest to the quest's completion.",
+      "Return the target unharmed (or in the required state).",
+      "Deliver a written confession or final words from the target.",
+      "Present a fragment of the location as proof you reached it.",
+      "Return with the target's distinctive mark or insignia.",
+      "Show the party the completed ritual, open vault, or destroyed site."
+    ];
+
+    // ── Helpers ──────────────────────────────────────────────────
+    function pick(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function pickN(arr, n) {
+      const copy = [...arr];
+      const result = [];
+      for (let i = 0; i < n && copy.length; i++) {
+        const idx = Math.floor(Math.random() * copy.length);
+        result.push(copy.splice(idx, 1)[0]);
+      }
+      return result;
+    }
+
+    // ── Generator ────────────────────────────────────────────────
+    function generateQuest() {
+      const task = pick(tasks);
+      const target = pick(targets);
+      const location = pick(locations);
+
+      // 40% chance of no waypoints, otherwise 1–6
+      const includeWaypoints = Math.random() > 0.4;
+      const waypointCount = includeWaypoints ? Math.floor(Math.random() * 6) + 1 : 0;
+      const chosenWaypoints = waypointCount > 0 ? pickN(waypoints, waypointCount) : [];
+
+      const completion = pick(completionPhrases);
+
+      // Build readable objective
+      const objective = `${task} ${target} in ${location}.`;
+
+      // Title
+      const title = `${task} the Target`;
+
+      // Update DOM
+      document.getElementById('emptyState').style.display = 'none';
+      document.getElementById('questContent').style.display = 'block';
+      document.getElementById('copyBtn').style.display = 'inline-block';
+
+      document.getElementById('questTitle').textContent = title;
+      document.getElementById('objective').textContent = objective;
+
+      const wpSection = document.getElementById('waypointSection');
+      const wpList = document.getElementById('waypointList');
+      wpList.innerHTML = '';
+
+      if (chosenWaypoints.length > 0) {
+        wpSection.style.display = 'block';
+        chosenWaypoints.forEach(wp => {
+          const li = document.createElement('li');
+          li.textContent = wp;
+          wpList.appendChild(li);
+        });
+      } else {
+        wpSection.style.display = 'none';
+      }
+
+      document.getElementById('completion').textContent = completion;
+
+      // Store plain-text version for copying
+      window._lastQuestText = buildPlainText(task, target, location, chosenWaypoints, completion);
+    }
+
+    function buildPlainText(task, target, location, wps, completion) {
+      let text = `QUEST\n=====\n\nObjective: ${task} ${target} in ${location}.\n\n`;
+      if (wps.length) {
+        text += 'Waypoints:\n';
+        wps.forEach((wp, i) => {
+          text += `  ${i + 1}. ${wp}\n`;
+        });
+        text += '\n';
+      }
+      text += `Completion: ${completion}\n`;
+      return text;
+    }
+
+    // ── Event listeners ──────────────────────────────────────────
+    document.getElementById('generateBtn').addEventListener('click', generateQuest);
+
+    document.getElementById('copyBtn').addEventListener('click', () => {
+      if (!window._lastQuestText) return;
+      navigator.clipboard.writeText(window._lastQuestText).then(() => {
+        const btn = document.getElementById('copyBtn');
+        const original = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = original, 1500);
+      });
+    });
+
+    // Generate one on load so the card isn't empty
+    generateQuest();
+  </script>
+</body>
+</html>

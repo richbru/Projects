@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link href="mapper.css" rel="stylesheet" />
+    <title>Mapper!</title>
+</head>
+
+<body>
+    <div id="loader">
+        <h1>Generating...</h1>
+        <div class="spinner"></div>
+    </div>
+
+    <div id="main" style="display: none">
+        <div id="map"></div>
+
+        <div id="legend">
+            <h1>Mapper!</h1>
+            A random map-generating tool<br />
+            written entirely in JavaScript!<br /><br />
+
+            Copyright &copy; 2022<span id="currrent-year"></span>
+            IQ01.com<br />(<a href="mailto:mapper@iq01.com">mapper@IQ01.com</a>) All rights reserved.
+
+            <br /><br />
+            <hr />
+            <br />
+
+            <h1>Random Seed</h1>
+            <input id="seed" type="text" maxlength="10" />
+            <button id="clear">Clear</button>
+            <br />
+            Leave blank for a random map<br />
+            or a specific value for the same map.
+
+            <br /><br />
+            Seed used: <span id="seed-used"></span>
+
+            <br /><br />
+            <hr />
+            <br />
+
+            <h1>Legend</h1>
+            <div>Select items to display below...</div>
+
+            <br />
+
+            <div class="legend-line">
+                <input type="checkbox" id="show-gridlines" name="show-gridlines" checked="checked" />
+                <span class="legend-blank">&nbsp;</span>
+                <label for="show-gridlines">Gridlines</label>
+            </div>
+            <div class="legend-line">
+                <input type="checkbox" id="show-start" name="show-start" checked="checked" />
+                <span class="legend-cell start">&nbsp;</span>
+                <label for="show-start">Starting Point</label>
+            </div>
+            <div class="legend-line">
+                <input type="checkbox" id="show-town-portal" name="show-town-portal" checked="checked" />
+                <span class="legend-cell town-portal">&nbsp;</span>
+                <label for="show-town-portal">Town Portal</label>
+            </div>
+            <div class="legend-line">
+                <input type="checkbox" id="show-up-portal" name="show-up-portal" checked="checked" />
+                <span class="legend-cell up-portal">&nbsp;</span>
+                <label for="show-up-portal">Up to Previous Level</label>
+            </div>
+            <div class="legend-line">
+                <input type="checkbox" id="show-down-portal" name="show-down-portal" checked="checked" />
+                <span class="legend-cell down-portal">&nbsp;</span>
+                <label for="show-down-portal">Down to Next Level</label>
+            </div>
+            <div class="legend-line">
+                <input type="checkbox" id="show-treasure" name="show-treasure" checked="checked" />
+                <span class="legend-cell treasure">&nbsp;</span>
+                <label for="show-treasure">Treasure <span id="treasure-count"></span></label>
+            </div>
+            <div class="legend-line">
+                <input type="checkbox" id="show-monsters" name="show-monsters" checked="checked" />
+                <span class="legend-cell monster">&nbsp;</span>
+                <label for="show-monsters">Wandering Monster <span id="monster-count"></span></label>
+            </div>
+
+            <br /><br />
+
+            <button id="generate">Generate Random Map</button>
+            <button id="generate-same">Generate Same Map</button>
+        </div>
+    </div>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="mapper.js" defer></script>
+</body>
+
+</html>

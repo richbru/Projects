@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Random Free-Verse Poetry Generator</title>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --panel: #1a1a22;
+    --border: #2e2e3a;
+    --text: #e8e6e3;
+    --muted: #9a9690;
+    --accent: #c9a86c;
+    --accent-hover: #dfc08a;
+    --poem-bg: #141418;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: "Georgia", "Times New Roman", serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 1.5rem;
+  }
+
+  .container {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 1.5rem;
+    width: 100%;
+    max-width: 1100px;
+    height: calc(100vh - 3rem);
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 0.9rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: system-ui, sans-serif;
+  }
+
+  #poem {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.8rem 2rem;
+    background: var(--poem-bg);
+    font-size: 1.15rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  #poem .line {
+    margin-bottom: 0.35em;
+  }
+
+  .controls {
+    padding: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    font-family: system-ui, sans-serif;
+  }
+
+  label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 0.35rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  input[type="number"],
+  input[type="text"] {
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+
+  input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .row {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .row input { flex: 1; }
+
+  button {
+    padding: 0.6rem 0.9rem;
+    background: var(--accent);
+    color: #1a1a1a;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  button:hover { background: var(--accent-hover); }
+
+  button.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  button.secondary:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .hint {
+    font-size: 0.75rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .status {
+    font-size: 0.8rem;
+    color: var(--accent);
+    min-height: 1.2em;
+  }
+
+  @media (max-width: 800px) {
+    .container {
+      grid-template-columns: 1fr;
+      height: auto;
+    }
+    #poem { min-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <!-- Left: Poem -->
+    <div class="panel">
+      <div class="panel-header">Poem</div>
+      <div id="poem"></div>
+    </div>
+
+    <!-- Right: Controls -->
+    <div class="panel">
+      <div class="panel-header">Controls</div>
+      <div class="controls">
+        <div>
+          <label for="numLines">Number of lines (4–100)</label>
+          <div class="row">
+            <input type="number" id="numLines" min="4" max="100" placeholder="random">
+            <button class="secondary" id="btnRandomLines" title="Pick a random line count">⟳</button>
+          </div>
+          <div class="hint">Leave empty for a random count (4–100).</div>
+        </div>
+
+        <div>
+          <label for="seed">Seed</label>
+          <div class="row">
+            <input type="text" id="seed" placeholder="auto-generated">
+            <button class="secondary" id="btnCopySeed" title="Copy seed">Copy</button>
+          </div>
+          <div class="hint">Same seed + same line count → identical poem. Copy &amp; save to recreate later.</div>
+        </div>
+
+        <div class="btn-group">
+          <button id="btnGenerate">Generate Poem</button>
+          <button class="secondary" id="btnNewSeed">New Random Seed</button>
+        </div>
+
+        <div class="status" id="status"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ============================================================
+   Seeded PRNG (Mulberry32)
+   ============================================================ */
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function hashString(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/* ============================================================
+   Vocabulary (≥ 1000 words)
+   ============================================================ */
+const VOCAB = {
+  n: [ // nouns
+    "abyss", "accident", "actor", "adult", "affair", "altar", "analyst", "angel", "anger", "angle", "animal", "arch", "arrow", "artist", 
+    "ash", "atom", "attitude", "autumn", "axle", "bar", "bark", "base", "beast", "beat", "bed", "bee", "beggar", "beginning", 
+    "bell", "berry", "bird", "bit", "blade", "blanket", "blaze", "blessing", "blood", "boat", "body", "bone", "book", 
+    "boulder", "bow", "bowl", "boy", "brain", "branch", "bread", "break", "breath", "bridge", "brook", "brother", "bruise", 
+    "brush", "building", "burrito", "button", "cage", "canvas", "car", "cart", "cascade", "casket", "cat", "cataclysm", 
+    "cathedral", "cave", "cell", "center", "chain", "chair", "chamber", 
+    "chance", "charm", "channel", "chart", "child", "chip", "church", "cinder", "circle", "city", "cliff", "clock", 
+    "close", "cloth", "cloud", "coal", "cold", "color", "column", "compass", "corner", "corridor", "cousin", "cow", "crack", 
+    "crag", "creature", "cross", "crown", "cry", "crypt", "crystal", "cup", "current", "curse", "curve", 
+    "cut", "dancer", "dawn", "day", "demon", "depth", "desire", "destiny", "device", "dew", "diamond", "ditch", "dog", "dome", "door", 
+    "dream", "dusk", "dust", "earth", "earthquake", "echo", "edge", "egg", "ember", "embrace", "emerald", "emergency", "end", "enemy", 
+    "engine", "event", "explosion", "eye", "face", "fall", "fate", "father", "fear", "feather", "feet", "female", "fence", "field", "figure", 
+    "finger", "finish", "fire", "firewood", "fissure", "flame", "floor", "flow", "flower", "fog", "foot", "forest", "form", 
+    "fortune", "foundation", "fountain", "fragment", "fried_chicken", "friend", "frog", "frost", "fruit", "funeral", "galaxy", "gap", "garden", "gasp", 
+    "gate", "gear", "gesture", "ghost", "girl", "glass", "god", "gold", "grain", "grasp", "grave", "grief", "grip", 
+    "hair", "half", "hall", "hand", "handle", "hate", "haze", "head", "heart", "heat", "hedge", "height", "herb", "hill", 
+    "hilt", "hold", "honey", "hope", "horizon", "horse", "hour", "house", "hue", "hurricane", "ice", "image", "incident", "inferno", 
+    "ink", "instrument", "iron", "island", "item", "jewel", "joy", "key", "king", "kinsman", "kiss", "knife", "knob", 
+    "lake", "laugh", "leaf", "ledge", "letter", "lever", "light", "lightning", "line", "lips", "location", "lock", 
+    "longing", "lot", "love", "lover", "luck", "machine", "magic", "male", "man", "manner", "map", "mark", "market", "mask", 
+    "matter", "meadow", "memory", "metal", "milk", "mind", "mirror", "misfortune", "mist", "molecule", "moment", "moon", 
+    "mother", "mountain", "mouth", "music", "needle", "nest", "night", "noise", "nut", "object", "ocean", "open", 
+    "orchard", "outcrop", "pain", "paint", "paper", "part", "passage", "pasture", "path", "peak", "pearl", 
+    "pebble", "pen", "petal", "picture", "piece", "pig", "pillar", "pillow", "place", "planet", "plate", "poem", "poet", 
+    "point", "pond", "portion", "portrait", "pose", "position", "posture", "potion", "powder", "prayer", 
+    "prison", "pulse", "quarter", "queen", "rain", "rainbow", "reach", "relative", "rhythm", "rice", "ridge", "ring", 
+    "river", "road", "rock", "roof", "room", "root", "rope", "ruby", "sage", "salt", "sand", "scar", "scrap", 
+    "scroll", "season", "section", "seed", "shade", "shadow", "shape", "shard", "share", "shatter", "sheep", "shield", 
+    "shore", "shout", "sibling", "sigh", "sign", "silence", "silver", "sister", "site", "skeleton", "skull", "sky", "slope", "smile", "smoke", 
+    "snow", "soldier", "song", "soot", "soul", "sound", "space", "spark", "spear", "spell", "spice", "spider", "spire", 
+    "spirit", "splinter", "split", "spot", "spring", "stance", "star", "start", "statue", "steam", "steeple", 
+    "stone", "storm", "story", "stranger", "stream", "street", "summer", "summit", "sun", "sunrise", "sunset", "switch", "sword", "symbol", 
+    "table", "taco", "tear", "temple", "thief", "thing", "thorn", "thread", "thunder", "time", "tip", "toe", "tomb", "tone", "tongue", 
+    "tool", "tornado", "touch", "tower", "tree", "trunk", "tunnel", "unicorn", "uniform", "universe", "valley", "vapor", "vault", "vineyard", "voice", "void", 
+    "wall", "watch", "water", "watermelon", "wave", "well", "wheat", "wheel", "whisper", "whole", "wind", "window", "wine", 
+    "wing", "winter", "wish", "woman", "wood", "word", "wound", "yearning"
+  ],
+  p: [ // pronouns ~40
+    "I","you","he","she","it","we","they","me","him","her",
+    "us","them","my","your","his","her","its","our","their","mine",
+    "yours","hers","ours","theirs","myself","yourself","himself","herself","itself","ourselves",
+    "themselves","this","that","these","those","who","whom","whose","which","what",
+    "someone","anyone","everyone","no one","somebody","anybody","everybody","nobody"
+  ],
+  v: [ // verbs
+    "abandons", "abuses", "aches", "achieves", "acquires", "activates", "admires", "advises", "alienates", 
+    "alleviates", "analyzes", "animates", "answers", "argues", "arises", "arrives", "ascends", "asks", "asphyxiates", 
+    "augments", "augurs", "avoids", "awakens", "balances", "barks", "beats", "beckons", "begins", "beguiles", "beheads", 
+    "belches", "bends", "bestows", "betrays", "births", "blends", "blesses", "boils", "bores", "breaks", "breathes", 
+    "bribes", "brightens", "brings", "brushes", "builds", "burns", "calms", "caramelizes", "cares", "caresses", "carries", 
+    "carves", "catches", "categorizes", "chokes", "circumvents", "clarifies", "cleans", "climbs", "closes", "collaborates", 
+    "collects", "colors", "comes", "comforts", "commands", "compels", "comports", "condemns", "conducts", "constricts", 
+    "consummates", "contaminates", "continues", "controls", "converses", "conveys", "cooperates", "corrupts", "cracks", 
+    "crawls", "creates", "cries", "criticizes", "crosses", "crushes", "curses", "cuts", "dances", "darkens", "deceives", 
+    "declaims", "defends", "defenestrates", "degrades", "demands", "denies", "denounces", "departs", "descends", "descries", 
+    "despises", "destroys", "dies", "digs", "dims", "disavows", "discharges", "disclaims", "discovers", "disembowels", 
+    "disperses", "disregards", "dissolves", "dives", "divides", "divorces", "doubts", "draws", "dreams", "drenches", 
+    "drifts", "drinks", "drips", "drowns", "dyes", "eats", "eliminates", "elucidates", "embraces", "embues", "encourages", 
+    "ends", "engulfs", "enhances", "enjoys", "enters", "entices", "envelops", "equivocates", "eradicates", "erupts", 
+    "eschews", "espies", "evolves", "exacerbates", "exorcises", "expatiates", "expels", "explores", "extracts", "exudes", 
+    "fades", "falls", "falsifies", "fans", "fears", "feeds", "feels", "finds", "finishes", "flares", "flashes", "flickers", 
+    "flies", "floats", "flows", "focuses", "folds", "follows", "foretells", "forgets", "forms", "fornicates", "freezes", 
+    "frowns", "fumigates", "furnishes", "gags", "gainsays", "gasps", "gathers", "gazes", "gesticulates", "gives", "glares", 
+    "glides", "glitters", "glows", "goes", "gorges", "grasps", "gratifies", "grinds", "groans", "grows", "guides", 
+    "hallucinates", "harasses", "hassles", "hates", "heals", "hears", "heralds", "hides", "hinders", "hits", "holds", 
+    "hopes", "hops", "hovers", "hugs", "hurries", "hurts", "ignores", "illuminates", "imagines", "indicates", "inflames", 
+    "inspires", "instigates", "inures", "inveighs", "invents", "irradiates", "joins", "journeys", "jumps", "kicks", "kisses", 
+    "knows", "labors", "laughs", "leads", "leaks", "learns", "leaves", "licks", "lies", "lifts", "listens", "looks", "loses", 
+    "loves", "makes", "marks", "masturbates", "meanders", "meditates", "melts", "mends", "mixes", "moves", "mutilates", "notices", 
+    "nourishes", "obeys", "obfuscates", "observes", "obtains", "opens", "opposes", "ostracizes", "overdoses", "overshadows", 
+    "packs", "pains", "paints", "passes", "pauses", "performs", "perjurs", "perpetuates", "personifies", "peruses", "pierces", 
+    "plagiarizes", "plays", "plunges", "points", "polarizes", "polishes", "portends", "portrays", "pours", "praises", "prays", 
+    "pretends", "procrastinates", "prognosticates", "propels", "prophesies", "propounds", "pukes", "pulls", "punches", "punctures", 
+    "purges", "purifies", "purrs", "pursues", "pushes", "quaffs", "questions", "quizzes", "rattles", "reads", "reanimates", "recalls", 
+    "receives", "recites", "recognizes", "refutes", "regrets", "relaxes", "releases", "relieves", "remains", "remembers", "renders", 
+    "renounces", "repairs", "resolves", "rests", "retaliates", "returns", "reveals", "rises", "roams", "rouses", "rubs", "runs", 
+    "rushes", "sacrifices", "saves", "says", "scatters", "scrapes", "scratches", "searches", "seeks", "seeps", "sees", "segues", 
+    "sends", "separates", "shakes", "shapes", "shatters", "shifts", "shines", "shouts", "shovels", "shows", "sighs", "signs", 
+    "sings", "sinks", "sits", "sleeps", "slices", "smells", "smiles", "smokes", "smolders", "soaks", "soars", "sodomizes", 
+    "soothes", "sparkles", "speaks", "spills", "spins", "splits", "spreads", "stabs", "stains", "stands", "stares", "starts", 
+    "stays", "steals", "steams", "stigmatizes", "stings", "stinks", "stirs", "stops", "strangles", "strikes", "strives", "strokes", 
+    "struggles", "studies", "sucks", "sunders", "supersedes", "swallows", "swims", "takes", "tastes", "tells", "terminates", "thaws", 
+    "thinks", "throws", "toils", "touches", "travels", "turns", "twists", "undulates", "unfolds", "unites", "upholds", "urinates", 
+    "verifies", "waits", "wakes", "walks", "wanders", "washes", "watches", "waters", "weathers", "weaves", "weighs", "whirls", 
+    "whispers", "wipes", "wishes", "works", "wounds", "writes", "yells"
+  ],
+  j: [ // adjectives
+    "abusive", "accidental", "aching", "acidic", "acquiescent", "acrid", "ad_hoc", "agile", "alabaster", "alone", "anal-retentive", 
+    "analog", "ancient", "antiquated", "aquatic", "arcane", "archaic", "arid", "aromatic", "asinine", "assiduous", "atomic", "audacious", 
+    "authoritarian", "auto-erotic", "balanced", "banal", "barbaric", "beautiful", "benign", "bent", "bitter", "black", "blessed", "blind", 
+    "bloody", "blooming", "blue", "boiling", "bold", "bone", "boring", "born", "bovine", "brave", "bright", "broken", "bronze", "bulbous", 
+    "burned", "burning", "callous", "calm", "canine", "cantankerous", "captious", "carcinogenic", "caustic", "celibate", "cellular", "censorious", 
+    "cerulean", "chaotic", "chary", "child-like", "chocolate", "civil", "clamorous", "clean", "clear", "clenched", "clinquant", "closed", 
+    "cloth", "cloudy", "clumsy", "coarse", "cold", "combative", "complete", "complex", "compulsive", "contemporaneous", "cool", "copper", "coy", 
+    "crowded", "crude", "cruel", "cursed", "curved", "cyan", "daedal", "damned", "dark", "dead", "dead-end", "deep", "delicate", "demure", "depressed", 
+    "deranged", "derisive", "detached", "dictatorial", "digital", "dim", "dirty", "disemboweled", "dishonest", "disquieting", "drunk", "dry", "dull", "dying", 
+    "egotistical", "egregious", "elated", "electronic", "elegant", "emaciated", "embarrassed", "emotional", "empty", "endless", "enigmatic", "evangelical", 
+    "enlightened", "enormous", "epileptic", "equestrian", "erratic", "establishmentarian", "eternal", "ethereal", "euphoric", "exclusive", 
+    "extraordinary", "exuberant", "fading", "familiar", "fanciful", "farcical", "fast", "fat", "faustian", "fearful", "feeble", "feline", 
+    "fetid", "fierce", "fin_de_siecle", "fine", "finite", "firm", "flabbergasted", "flammable", "flawed", "fleeting", "flexible", "fluid", "fluorescent", 
+    "foolish", "foppish", "foreign", "forgotten", "found", "fragile", "freezing", "fresh", "frightened", "frivolous", "frozen", "frugal", "frustrating", 
+    "fugacious", "full", "fulsome", "funny", "galactic", "galvanized", "gaseous", "gaudy", "generic", "generous", "genious", "gentle", "glass", "glittering", 
+    "gloating", "global", "glowing", "golden", "graceful", "grandiose", "gray", "great", "greedy", "green", "grey", "grief-filled", "growing", "guerilla", 
+    "guilty", "hard", "harsh", "heavy", "hidden", "hideous", "high", "hilarious", "hollow", "holy", "honest", "hostile", "hot", "huge", "humble", "ignorant", 
+    "ill", "imaginary", "immortal", "impermanent", "impetuous", "incomplete", "inconsequential", "incorporeal", "indigo", "indomitable", "ineffable", 
+    "inept", "infinite", "infinitesimal", "innocent", "intangible", "intelligent", "intractable", "inveterate", "iridescent", "iron", "irregular", 
+    "irrelevant", "irritating", "jagged", "jocund", "kind", "known", "lachrymose", "laconic", "large", "lascivious", "latent", "lazy", "leather", 
+    "light", "liquid", "little", "living", "lonely", "long", "loquacious", "lost", "loud", "lovely", "low", "lucid", "lupine", "magenta", "magnificent", 
+    "majestic", "malignant", "mandatory", "masturbatory", "meaningless", "meek", "melancholy", "mellifluous", "melting", "mendacious", "metal", 
+    "metaphysical", "meticulous", "mighty", "mild", "milky", "minute", "mischievous", "monotheistic", "moving", "mysterious", "mystical", "mythical", 
+    "narrow", "nascent", "nave", "nebulous", "never-ending", "new", "noble", "noisy", "nonsensical", "nuclear", "nurturing", "obsequious", "obsessive", 
+    "obvious", "off-center", "old", "omnipotent", "omnipresent", "omniscient", "opaque", "open", "orange", "ordered", "ordinary", "orgasmic", 
+    "orgiastic", "ornate", "overwhelming", "pale", "paper", "pathetic", "peaceful", "peculiar", "pedantic", "pejorative", "perfect", "petty", 
+    "philosophical", "pink", "plain", "platonic", "plenary", "polished", "political", "politically-correct", "pompous", "poor", "porcine", 
+    "pornographic", "posthumous", "premature", "premenstrual", "prepubescent", "pretty", "primal", "primordial", "pristine", "private", "profane", 
+    "propagandistic", "protean", "proud", "public", "pungent", "pure", "purple", "putrid", "quick", "quiet", "quondam", "racist", "radical", 
+    "radioactive", "rancid", "random", "rebarbative", "red", "redundant", "regular", "relentless", "remembered", "revealed", "revolutionary", 
+    "rich", "ridiculous", "rigid", "rotten", "rough", "sacred", "sad", "sadomasochistic", "salty", "sanguine", "saturated", "savage", "saved", 
+    "scientific", "secluded", "secret", "sentimental", "serene", "servile", "sexy", "shallow", "sharp", "shining", "short", "shy", "silent", 
+    "silk", "silver", "simple", "sincere", "slow", "small", "smart", "smoking", "smooth", "sobering", "social", "soft", "solar", "solid", "somnolent", 
+    "sordid", "sour", "spasmodic", "splendid", "stale", "steady", "steaming", "stellar", "stentorian", "stiff", "still", "stolid", "stone", 
+    "stoned", "stormy", "straight", "strange", "strong", "stunning", "stupid", "sturdy", "subatomic", "subcutaneous", "subterranean", "suicidal", 
+    "supercilious", "superfluous", "sweet", "tainted", "talented", "tall", "tame", "tarnished", "tasty", "tautological", "thick", "thin", "thoughtless", "tight", 
+    "timid", "tinseled", "tiny", "together", "torrid", "toxic", "transitory", "transparent", "trivial", "truculent", "turbulent", "twisted", "tyrannical", 
+    "ugly", "unanimous", "unaware", "uneventful", "unique", "universal", "unknown", "unmitigated", "unnecessary", "unorthodox", "unpredictable", "unreliable", 
+    "unusual", "urgent", "ursine", "useless", "vain", "vapid", "vast", "venial", "venomous", "verbose", "violent", "violet", "visible", "vociferous", "warm", "weak", 
+    "well-meaning", "wet", "white", "whole", "wide", "wild", "wise", "withering", "wooden", "wool", "worthless", "yellow", "young"
+  ], 
+  a: [ // adverbs
+    "above", "accidentally", "acquiescently", "actually", "affectionately", "again", "alarmingly", "almost", "already", "always", "angrily", 
+    "anonymously", "apologetically", "arrogantly", "assuredly", "authoritatively", "away", "backward", "barely", "beautifully", "below", "beyond", 
+    "bitingly", "bitterly", "blatantly", "blindly", "boldly", "bravely", "brazenly", "brightly", "broadly", "busily", "calmly", "carefully", 
+    "carelessly", "caressingly", "cautiously", "ceremoniously", "certainly", "charmingly", "cleanly", "clearly", "close", "coldly", "complacently", 
+    "completely", "condescendingly", "congenially", "conscientiously", "cooperatively", "courageously", "cruelly", "curiously", "deeply", 
+    "defensively", "deliberately", "dimly", "disparagingly", "downward", "earlier", "ecstatically", "efficiently", "effortlessly", "elaborately", 
+    "emotionally", "entirely", "erratically", "eventually", "everywhere", "faintly", "falsely", "fanatically", "far", "fastidiously", "fearfully", 
+    "firmly", "foolishly", "forward", "freely", "frightfully", "fully", "generously", "gently", "gracefully", "graciously", "gradually", "gratefully", 
+    "grudgingly", "haphazardly", "happily", "hardly", "harshly", "heavily", "here", "highly", "hopelessly", "humanely", "humbly", "hypocritically", 
+    "hypothetically", "immediately", "impetuously", "inadvertently", "inside", "intelligently", "inward", "irreverently", "joyfully", "kindly", 
+    "later", "laughingly", "lazily", "leisurely", "lightly", "loosely", "loudly", "lovingly", "maybe", "merrily", "methodically", "meticulously", 
+    "mindlessly", "mournfully", "narrowly", "near", "nearly", "nervously", "never", "noisily", "now", "nowhere", "obscurely", "often", "once", "openly", 
+    "outside", "outward", "painfully", "parenthetically", "partly", "pathetically", "peacefully", "perhaps", "permanently", "plainly", "playfully", 
+    "positively", "possibly", "privately", "probably", "proudly", "publicly", "purposefully", "quickly", "quietly", "randomly", "rapidly", "rarely", 
+    "really", "relentlessly", "resoundingly", "rhetorically", "rhythmically", "romantically", "roughly", "sadly", "safely", "sarcastically", 
+    "satisfactorily", "scarcely", "seamlessly", "secretly", "silently", "sinfully", "slowly", "softly", "sometimes", "somewhere", "soon", "sourly", 
+    "spontaneously", "steadily", "still", "strongly", "subserviently", "successfully", "suddenly", "superciliously", "surely", "surreptitiously", 
+    "sweetly", "tactfully", "tenaciously", "there", "thickly", "thinly", "thoroughly", "thoughtfully", "thoughtlessly", "tightly", "timidly", 
+    "tirelessly", "triumphantly", "truly", "twice", "unabashedly", "unanimously", "unenthusiastically", "unerringly", "unknowingly", "unscrupulously", 
+    "upward", "usually", "viscerally", "vividly", "vociferously", "warily", "warmly", "weakly", "wholly", "widely", "wisely", "yet"
+  ],
+  r: [ // prepositions
+    "about", "above", "according_to", "across", "after", "against", "ahead", "along", "along_with", "amid", "amidst", "among", "apart_from", "around", 
+    "as_for", "at", "away_from", "before", "behind", "below", "beneath", "beside", "besides", "between", "beyond", "but", "by", "by_means_of", "close_to", 
+    "concerning", "despite", "down", "during", "except", "far", "far_from", "for", "from", "in", "in_between", "in_front_of", "in_lieu_of", "inside", 
+    "into", "like", "near", "next_to", "of", "off", "on", "on_account_of", "onto", "out", "out of", "out_of", "outside", "over", "past", "regarding", 
+    "since", "through", "throughout", "to", "toward", "towards", "under", "underneath", "until", "up", "up_to", "upon", "with", "within", "without"
+  ],
+  c: [ // conjunctions
+    "after", "although", "and", "as", "because", "before", "but", "either", "for", "if", "neither", "nor", "or", "since", "so", "than", "though", 
+    "unless", "until", "when", "where", "whereas", "whether", "while", "yet"
+  ]
+};
+
+/* ============================================================
+   Grammar patterns (3–12 POS codes, biased shorter)
+   ============================================================ */
+const GRAMMAR = [
+  // original
+  "nva", "jnavn", "jnavpncvpn", "nnvcnva", "nvpjnn", "nvcnv", "nvcqv", "ajnavcv", "nv", "nvn", "jnvcnv", "nnvcqv", "nvpn", "nvpjn", "jnavpn",
+  // 3
+  "nvn","jnv","nvj","pnv","nvp","vnj","njv","pvn","vpn","jvn",
+  "nvr","rvn","nv a","a nv".replace(" ",""),"c nv","nv",
+  // 4
+  "jnvn","nvjn","pnvj","jpnv","nvnr","rn vn".replace(" ",""),"nvj","cjnv",
+  "jnvj","nvnj","pnvn","nvpn","jnvp","pvnj","nvaj","ajnv",
+  "nvrn","rnvn","nvra","arnv","nvcn","cnvn","nvca","acnv",
+  // 5
+  "jnvjn","pnvjn","jpnvn","nvjnr","rn vjn".replace(" ",""),"jnvnr",
+  "nvjn","cjnvn","jnvaj","ajnvn","pnvaj","nvpjn","jnvpn",
+  "nvran","arnvn","nvrjn","rjnvn","nvcjn","cjnvn","nvajn",
+  // 6
+  "jnvjnr","pnvjnr","jpnvjn","nvjnrc","cjnvjn","jnvajn",
+  "ajnvjn","pnvajn","nvpjnr","jnvpnr","nvranj","arnvjn",
+  "nvrjn","rjnvn","nvcjnr","cjnvnr","jnvnra",
+  // 7–8 (fewer)
+  "jnvjnr","pnvjnr","jpnvjnr","nvjnra","cjnvjnr","jnvajnr",
+  "ajnvjnr","pnvajnr","nvpjnr","jnvpnr","nvranj","arnvjnr",
+  "jnvjnrca","pnvjnrca","jpnvjnr","nvjnrcaj","cjnvjnra",
+  // occasional longer
+  "jnvjnrcaj","pnvjnrcaj","jpnvjnrca","nvjnrcajn","cjnvjnrca"
+];
+
+/* ============================================================
+   State & helpers
+   ============================================================ */
+let rng = Math.random; // will be replaced by seeded function
+
+function pick(arr) {
+  return arr[Math.floor(rng() * arr.length)];
+}
+
+function randomInt(min, max) {
+  return Math.floor(rng() * (max - min + 1)) + min;
+}
+
+function generateSeed() {
+  // 8-char alphanumeric
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let s = "";
+  for (let i = 0; i < 8; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+
+function setSeed(seedStr) {
+  const h = hashString(seedStr || "default");
+  rng = mulberry32(h);
+}
+
+function capitalize(word) {
+  if (!word) return word;
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+function buildLine(pattern) {
+  const codes = pattern.split("");
+  const words = [];
+  for (const code of codes) {
+    const list = VOCAB[code];
+    if (list && list.length) words.push(pick(list));
+  }
+  if (words.length === 0) return "";
+  words[0] = capitalize(words[0]);
+  return words.join(" ").replaceAll('_', ' ');
+}
+
+function generatePoem(numLines) {
+  const lines = [];
+  for (let i = 0; i < numLines; i++) {
+    const pattern = pick(GRAMMAR);
+    lines.push(buildLine(pattern));
+  }
+  return lines;
+}
+
+/* ============================================================
+   UI
+   ============================================================ */
+const poemEl   = document.getElementById("poem");
+const numInput = document.getElementById("numLines");
+const seedInput= document.getElementById("seed");
+const statusEl = document.getElementById("status");
+
+function showStatus(msg) {
+  statusEl.textContent = msg;
+  setTimeout(() => { if (statusEl.textContent === msg) statusEl.textContent = ""; }, 2500);
+}
+
+function doGenerate() {
+  let n = parseInt(numInput.value, 10);
+  if (isNaN(n) || n < 4 || n > 100) {
+    n = randomInt(4, 100);
+    numInput.value = n;
+  }
+
+  let seed = seedInput.value.trim();
+  if (!seed) {
+    seed = generateSeed();
+    seedInput.value = seed;
+  }
+
+  setSeed(seed);
+  const lines = generatePoem(n);
+
+  poemEl.innerHTML = lines.map(l => `<div class="line">${l}</div>`).join("");
+  showStatus(`Generated ${n} lines · seed “${seed}”`);
+}
+
+document.getElementById("btnGenerate").addEventListener("click", doGenerate);
+
+document.getElementById("btnRandomLines").addEventListener("click", () => {
+  numInput.value = randomInt(4, 100);
+});
+
+document.getElementById("btnNewSeed").addEventListener("click", () => {
+  seedInput.value = generateSeed();
+});
+
+document.getElementById("btnCopySeed").addEventListener("click", () => {
+  const s = seedInput.value.trim();
+  if (!s) { showStatus("No seed to copy"); return; }
+  navigator.clipboard.writeText(s).then(() => showStatus("Seed copied")).catch(() => {
+    // fallback
+    seedInput.select();
+    document.execCommand("copy");
+    showStatus("Seed copied");
+  });
+});
+
+// Initial generation (random lines + random seed)
+window.addEventListener("load", () => {
+  seedInput.value = generateSeed();
+  numInput.value = "12";           // leave empty → random on first generate
+  doGenerate();
+});
+</script>
+</body>
+</html>

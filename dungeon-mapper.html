@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <title>Dungeon Mapper</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07060d;
+      --bg2: #0e0c1a;
+      --bg3: #141220;
+      --border: #2a2440;
+      --border2: #3a3458;
+      --text: #c8bedd;
+      --text-dim: #7a7090;
+      --text-faint: #4a4060;
+      --gold: #d4a030;
+      --gold-dim: #8a6820;
+      --danger: #c02828;
+      --danger-dim: #6a1818;
+      --cave: #4a70c0;
+      --cave-dim: #2a4080;
+      --panel-bg: rgba(14, 12, 26, 0.95);
+      --radius: 4px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Crimson Text', Georgia, serif;
+      font-size: 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 18px 12px;
+      gap: 0;
+    }
+
+    #app {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      max-width: 1100px;
+      width: 100%;
+    }
+
+    /* ── Canvas ── */
+    #dungeonCanvas {
+      display: block;
+      border: 1px solid var(--border2);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.8), 0 0 4px rgba(74, 64, 160, 0.3);
+      cursor: crosshair;
+      flex-shrink: 0;
+    }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 228px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #dungeonTitle {
+      font-family: 'Cinzel', serif;
+      font-size: 1.0rem;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: .08em;
+      line-height: 1.3;
+      text-shadow: 0 0 20px rgba(212, 160, 48, 0.3);
+    }
+
+    #dungeonSub {
+      font-size: .72rem;
+      color: var(--text-dim);
+      letter-spacing: .06em;
+      margin-top: 2px;
+    }
+
+    .panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+
+    .panel-title {
+      font-family: 'Cinzel', serif;
+      font-size: .62rem;
+      letter-spacing: .14em;
+      color: var(--gold-dim);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+    }
+
+    /* Level controls */
+    #levelDisplay {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    #levelNum {
+      font-family: 'Cinzel', serif;
+      font-size: 2.0rem;
+      font-weight: 700;
+      color: var(--gold);
+      line-height: 1;
+    }
+
+    #levelTypeName {
+      font-size: .68rem;
+      color: var(--text-dim);
+      letter-spacing: .05em;
+    }
+
+    .style-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .style-bar-label {
+      font-size: .58rem;
+      color: var(--text-faint);
+      letter-spacing: .05em;
+      white-space: nowrap;
+    }
+
+    .style-bar {
+      flex: 1;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .style-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold) 0%, var(--cave) 100%);
+      transition: width .3s ease;
+    }
+
+    input[type=range] {
+      width: 100%;
+      accent-color: var(--gold);
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .key-row {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 5px;
+    }
+
+    .key-row input[type=text] {
+      flex: 1;
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: monospace;
+      font-size: .75rem;
+      padding: 5px 8px;
+      letter-spacing: .12em;
+      outline: none;
+    }
+
+    .key-row input[type=text]:focus {
+      border-color: var(--gold-dim);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: 'Crimson Text', serif;
+      font-size: .78rem;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: border-color .15s, color .15s;
+      letter-spacing: .04em;
+    }
+
+    button:hover {
+      border-color: var(--gold-dim);
+      color: var(--gold);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #1a1430, #0e0c1a);
+      border-color: var(--gold-dim);
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      border-color: var(--gold);
+    }
+
+    /* Stats */
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 2px 0;
+      border-bottom: 1px solid rgba(42, 36, 64, .35);
+      font-size: .72rem;
+    }
+
+    .stat-row:last-child {
+      border-bottom: none;
+    }
+
+    .stat-key {
+      color: var(--text-dim);
+    }
+
+    .stat-val {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .danger-stars {
+      color: var(--danger);
+      letter-spacing: .08em;
+    }
+
+    /* Feature list */
+    .feat-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(42, 36, 64, .3);
+      font-size: .68rem;
+    }
+
+    .feat-item:last-child {
+      border-bottom: none;
+    }
+
+    .feat-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .feat-label {
+      flex: 1;
+      color: var(--text-dim);
+    }
+
+    .feat-count {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Tile info */
+    #tileInfo {
+      font-size: .68rem;
+      color: var(--text-dim);
+      line-height: 1.7;
+      min-height: 72px;
+    }
+
+    .t-name {
+      display: block;
+      font-family: 'Cinzel', serif;
+      font-size: .72rem;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    /* Tooltip */
+    #tooltip {
+      position: fixed;
+      display: none;
+      background: rgba(10, 8, 20, 0.96);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 5px 9px;
+      font-size: .68rem;
+      color: var(--text);
+      pointer-events: none;
+      z-index: 100;
+      max-width: 180px;
+      line-height: 1.6;
+    }
+
+    #tooltip strong {
+      display: block;
+      color: var(--gold);
+      font-family: 'Cinzel', serif;
+      font-size: .7rem;
+    }
+
+    /* Loading overlay */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 6, 13, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      backdrop-filter: blur(2px);
+    }
+
+    #overlay.hidden {
+      display: none;
+    }
+
+    .overlay-title {
+      font-family: 'Cinzel', serif;
+      font-size: 1.4rem;
+      color: var(--gold);
+      margin-bottom: 12px;
+      letter-spacing: .12em;
+    }
+
+    .overlay-msg {
+      font-size: .8rem;
+      color: var(--text-dim);
+      letter-spacing: .06em;
+    }
+
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg2);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border2);
+      border-radius: 2px;
+    }
+
+    #featureList {
+      max-height: 140px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <canvas id="dungeonCanvas"></canvas>
+    <div id="sidebar">
+      <div>
+        <div id="dungeonTitle">Dungeon Mapper</div>
+        <div id="dungeonSub">Level &mdash; Key</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Descent</div>
+        <div id="levelDisplay">
+          <span id="levelNum">1</span>
+          <span id="levelTypeName">Surface Delve</span>
+        </div>
+        <div class="style-bar-wrap">
+          <span class="style-bar-label">Carved</span>
+          <div class="style-bar">
+            <div class="style-bar-fill" id="styleBarFill" style="width:0%"></div>
+          </div>
+          <span class="style-bar-label">Cave</span>
+        </div>
+        <input type="range" id="levelSlider" min="1" max="30" value="1">
+        <div class="key-row">
+          <input type="text" id="seedInput" placeholder="Seed key" maxlength="12" spellcheck="false">
+          <button id="copyBtn" title="Copy key">Copy</button>
+        </div>
+        <div class="btn-row">
+          <button class="primary" id="mapperBtn">Generate Dungeon</button>
+          <button id="randomBtn">Random</button>
+          <button id="exportBtn">PNG</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Statistics</div>
+        <div id="mapStats"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Features</div>
+        <div id="featureList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Tile Inspector</div>
+        <div id="tileInfo">Hover over the map to inspect tiles.</div>
+      </div>
+    </div>
+  </div>
+  <div id="tooltip"></div>
+  <div id="overlay">
+    <div class="overlay-title">Dungeon Mapper</div>
+    <div class="overlay-msg" id="overlayMsg">Descending into darkness...</div>
+  </div>
+
+  <script>
+    'use strict';
+
+    /* ===================================================================
+       SeededRNG  —  Mulberry32 PRNG seeded via FNV-1a hash.
+       Identical in design to the realm-mapper SeededRNG.
+       =================================================================== */
+    class SeededRNG {
+      constructor(seed) {
+        let h = 2166136261 >>> 0;
+        const s = String(seed);
+        for (let i = 0; i < s.length; i++) {
+          h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+        }
+        this._s = h || 1;
+      }
+      next() {
+        let s = (this._s += 0x6D2B79F5) >>> 0;
+        s = Math.imul(s ^ (s >>> 15), s | 1) >>> 0;
+        s ^= s + Math.imul(s ^ (s >>> 7), s | 61) >>> 0;
+        return ((s ^ (s >>> 14)) >>> 0) / 4294967296;
+      }
+      range(lo, hi) { return lo + this.next() * (hi - lo); }
+      int(lo, hi) { return lo + ((this.next() * (hi - lo + 1)) | 0); }
+      fork(tag) { return new SeededRNG(this._s + '|' + tag); }
+      static randomKey() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let k = '';
+        for (let i = 0; i < 8; i++) k += chars[(Math.random() * chars.length) | 0];
+        return k;
+      }
+    }
+
+    /* ===================================================================
+       TileType  —  Frozen registry of all tile visual types.
+       =================================================================== */
+    const TileType = Object.freeze({
+      VOID: { id: 0, label: 'Void', r: 6, g: 5, b: 12, passable: false },
+      WALL: { id: 1, label: 'Wall', r: 42, g: 38, b: 52, passable: false },
+      FLOOR: { id: 2, label: 'Floor', r: 68, g: 60, b: 50, passable: true },
+      CORRIDOR: { id: 3, label: 'Corridor', r: 52, g: 46, b: 38, passable: true },
+      DOOR: { id: 4, label: 'Door', r: 130, g: 82, b: 30, passable: true },
+      STAIRS_UP: { id: 5, label: 'Stairs Up', r: 72, g: 112, b: 158, passable: true },
+      STAIRS_DOWN: { id: 6, label: 'Stairs Down', r: 50, g: 82, b: 128, passable: true },
+      WATER: { id: 7, label: 'Dark Water', r: 22, g: 52, b: 98, passable: false },
+      LAVA: { id: 8, label: 'Lava', r: 210, g: 72, b: 12, passable: false },
+      CHASM: { id: 9, label: 'Chasm', r: 8, g: 8, b: 18, passable: false },
+    });
+    const TILE_LIST = Object.values(TileType);
+
+    /* ===================================================================
+       FeatureType  —  Named overlay features placed in rooms.
+       =================================================================== */
+    const FeatureType = Object.freeze({
+      WELL: { id: 0, label: 'Well', color: '#2a6aaa', minLevel: 1 },
+      CHEST: { id: 1, label: 'Treasure Chest', color: '#c8920a', minLevel: 1 },
+      WEAPON_CACHE: { id: 2, label: 'Weapon Cache', color: '#9a5020', minLevel: 2 },
+      SARCOPHAGUS: { id: 3, label: 'Sarcophagus', color: '#6a6880', minLevel: 2 },
+      PILLAR: { id: 4, label: 'Pillar', color: '#3a3850', minLevel: 1 },
+      ALTAR: { id: 5, label: 'Dark Altar', color: '#9a1818', minLevel: 5 },
+      BONE_PILE: { id: 6, label: 'Bone Pile', color: '#9a9080', minLevel: 4 },
+      DARK_POOL: { id: 7, label: 'Dark Pool', color: '#1a4870', minLevel: 7 },
+      MUSHROOM: { id: 8, label: 'Mushroom Patch', color: '#7a5a7a', minLevel: 10 },
+      LAVA_VENT: { id: 9, label: 'Lava Vent', color: '#c83010', minLevel: 15 },
+      RUNIC_GLYPH: { id: 10, label: 'Runic Glyph', color: '#4a7aaa', minLevel: 8 },
+    });
+    const FEATURE_LIST = Object.values(FeatureType);
+
+    /* ===================================================================
+       Room  —  Axis-aligned rectangular room or cave chamber.
+       =================================================================== */
+    class Room {
+      /**
+       * @param {number} x   left tile
+       * @param {number} y   top tile
+       * @param {number} w   width in tiles
+       * @param {number} h   height in tiles
+       * @param {string} type  'normal' | 'vault' | 'crypt' | 'armory' | 'shrine' | 'chamber'
+       */
+      constructor(x, y, w, h, type = 'normal') {
+        this.x = x; this.y = y; this.w = w; this.h = h; this.type = type;
+        this.cx = x + Math.floor(w / 2);
+        this.cy = y + Math.floor(h / 2);
+      }
+      get right() { return this.x + this.w - 1; }
+      get bottom() { return this.y + this.h - 1; }
+
+      intersects(other, pad = 1) {
+        return this.x - pad <= other.right + pad &&
+          this.right + pad >= other.x - pad &&
+          this.y - pad <= other.bottom + pad &&
+          this.bottom + pad >= other.y - pad;
+      }
+      contains(x, y) {
+        return x >= this.x && x <= this.right && y >= this.y && y <= this.bottom;
+      }
+      innerTile(rng, margin = 1) {
+        if (this.w <= margin * 2 + 1 || this.h <= margin * 2 + 1) return { x: this.cx, y: this.cy };
+        return {
+          x: rng.int(this.x + margin, this.right - margin),
+          y: rng.int(this.y + margin, this.bottom - margin),
+        };
+      }
+    }
+
+    /* ===================================================================
+       BSPNode  —  Recursive binary space partition for structured layouts.
+       =================================================================== */
+    class BSPNode {
+      constructor(x, y, w, h) {
+        this.x = x; this.y = y; this.w = w; this.h = h;
+        this.left = null; this.right = null;
+        this.room = null;
+      }
+
+      /** Recursively split until leaves are smaller than minSize. */
+      split(rng, minSize) {
+        if (this.left || this.right) return;
+        const canH = this.h >= minSize * 2;
+        const canV = this.w >= minSize * 2;
+        if (!canH && !canV) return;
+
+        const doH = canH && (!canV || rng.next() > 0.5);
+        if (doH) {
+          const at = rng.int(minSize, this.h - minSize);
+          this.left = new BSPNode(this.x, this.y, this.w, at);
+          this.right = new BSPNode(this.x, this.y + at, this.w, this.h - at);
+        } else {
+          const at = rng.int(minSize, this.w - minSize);
+          this.left = new BSPNode(this.x, this.y, at, this.h);
+          this.right = new BSPNode(this.x + at, this.y, this.w - at, this.h);
+        }
+        this.left.split(rng, minSize);
+        this.right.split(rng, minSize);
+      }
+
+      getLeaves() {
+        if (!this.left && !this.right) return [this];
+        return [...(this.left?.getLeaves() ?? []), ...(this.right?.getLeaves() ?? [])];
+      }
+
+      /** Returns the first room found in this subtree. */
+      findRoom() {
+        if (this.room) return this.room;
+        return this.left?.findRoom() ?? this.right?.findRoom() ?? null;
+      }
+    }
+
+    /* ===================================================================
+       DungeonMap  —  Immutable dungeon data: tiles, rooms, features, stairs.
+       =================================================================== */
+    class DungeonMap {
+      /**
+       * @param {string}   key
+       * @param {number}   level
+       * @param {Array<Array<Object>>} tiles   [y][x] TileType refs
+       * @param {Array<Room>}         rooms
+       * @param {Array<Object>}       features  { type:FeatureType, x, y }
+       * @param {{x,y}|null}          upStairs
+       * @param {{x,y}|null}          downStairs
+       */
+      constructor(key, level, tiles, rooms, features, upStairs, downStairs) {
+        this.key = key;
+        this.level = level;
+        this.tiles = tiles;
+        this.rooms = rooms;
+        this.features = features || [];
+        this.upStairs = upStairs || null;
+        this.downStairs = downStairs || null;
+        this.width = tiles[0].length;
+        this.height = tiles.length;
+        this.stats = this._computeStats();
+      }
+
+      tileAt(x, y) {
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) return TileType.VOID;
+        return this.tiles[y][x];
+      }
+
+      featureAt(x, y) {
+        return this.features.find(f => f.x === x && f.y === y) || null;
+      }
+
+      _computeStats() {
+        let floor = 0, wall = 0, total = this.width * this.height;
+        let minX = this.width, maxX = 0, minY = this.height, maxY = 0;
+        for (let y = 0; y < this.height; y++)
+          for (let x = 0; x < this.width; x++) {
+            const t = this.tiles[y][x];
+            if (t === TileType.WALL || t === TileType.VOID) wall++;
+            else {
+              floor++;
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
+            }
+          }
+        const counts = {};
+        for (const f of this.features)
+          counts[f.type.label] = (counts[f.type.label] || 0) + 1;
+        // Bounding box of all open (non-wall) tiles in tiles; multiply by
+        // TILE_SIZE in the renderer to get pixel dimensions.
+        const floorBounds = floor > 0
+          ? { minX, maxX, minY, maxY, w: maxX - minX + 1, h: maxY - minY + 1 }
+          : { minX: 0, maxX: 0, minY: 0, maxY: 0, w: 0, h: 0 };
+        return { floor, wall, total, floorPct: Math.round(floor / total * 100), counts, floorBounds };
+      }
+    }
+
+    /* ===================================================================
+       DungeonGenerator  —  Level-driven dungeon procedural generation.
+    
+       organicFactor = clamp((level - 3) / 17, 0, 1)
+         0.0 = pure BSP carved dungeon with straight corridors
+         0.5 = mixed BSP + winding corridors + mild cave blending
+         1.0 = full cellular automata cave with carved chambers
+    
+       Generation pipeline:
+         1. Low levels  (organic < 0.35): BSP rooms + L corridors
+         2. Mid levels  (0.35–0.70):      BSP rooms + drunk corridors
+         3. High levels (organic > 0.70): CA cave + chamber markers
+         4. Place doors at room entrances (probability falls with organic)
+         5. Place stairs (up and down)
+         6. Place features (wells, chests, crypts, etc.)
+       =================================================================== */
+    class DungeonGenerator {
+      static WIDTH = 88;
+      static HEIGHT = 68;
+
+      constructor({ key, level } = {}) {
+        this._key = (key && key.trim().toUpperCase()) || SeededRNG.randomKey();
+        this._level = Math.max(1, Math.min(30, parseInt(level) || 1));
+      }
+
+      get key() { return this._key; }
+      get level() { return this._level; }
+
+      /**
+       * Compute organic factor for this instance.
+       * Base curve is steeper (reaches cave earlier), and a seeded per-key
+       * jitter grows with level so adjacent levels can look noticeably
+       * different and no two keys produce the exact same style boundary.
+       */
+      _computeOrganic(rng) {
+        const level = this._level;
+        // Steeper base curve: cave starts appearing around level 12–14
+        const base = Math.min(1.0, Math.max(0.0, (level - 2) / 16.0));
+        // Jitter amplitude grows with depth: up to ±0.18 at max level
+        const amp = base * 0.30;
+        const jitter = (rng.fork('ORG').next() - 0.5) * 2.0 * amp;
+        return Math.min(1.0, Math.max(0.0, base + jitter));
+      }
+
+      /** Static approximation (no key jitter) — used only for UI labels. */
+      static organicFactor(level) {
+        return Math.min(1.0, Math.max(0.0, (level - 2) / 16.0));
+      }
+
+      generate() {
+        const rng = new SeededRNG(this._key + '_D' + this._level);
+        const organic = this._computeOrganic(rng);   // seeded, key-specific
+        const W = DungeonGenerator.WIDTH, H = DungeonGenerator.HEIGHT;
+
+        const tiles = Array.from({ length: H }, () => new Array(W).fill(TileType.WALL));
+
+        let rooms;
+
+        if (organic < 0.68) {
+          // BSP path: low→mid levels.
+          // At low organic: many small distinct rooms, 1-tile L corridors.
+          // At high organic approaching 0.68: very few large rooms, wide winding
+          // corridors, heavy dilation that merges everything into one blob.
+          rooms = this._buildBSP(tiles, rng, organic);
+
+          // Dilation: grows all floor tiles outward by `radius`, dissolving walls
+          // between nearby rooms so they merge into contiguous spaces.
+          // Radius scales from 0 (organic=0) to 3 (organic=0.68).
+          const dilRadius = Math.floor(organic * 4.5);
+          if (dilRadius > 0) this._dilateFloor(tiles, W, H, dilRadius);
+
+          // Post-erosion adds surface roughness on top of the dilation.
+          if (organic > 0.20) this._postErode(tiles, rng, organic);
+
+          // Ensure a single connected space at mid+ levels
+          if (organic > 0.30) this._keepLargestFloor(tiles, W, H, 2);
+        } else {
+          // CA cave path: deep levels.
+          rooms = this._buildCave(tiles, rng, organic);
+        }
+
+        this._placeDoors(tiles, rooms, rng, organic);
+        const { upStairs, downStairs } = this._placeStairs(tiles, rooms, rng);
+        const features = this._placeFeatures(tiles, rooms, rng);
+
+        return new DungeonMap(this._key, this._level, tiles, rooms, features, upStairs, downStairs);
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // BSP layout.
+      // Low organic  → many small leaves → many distinct rooms, 1-tile corridors.
+      // High organic → few large leaves  → a handful of huge rooms, wide corridors.
+      // The dilation pass in generate() then merges rooms into caves.
+      // ─────────────────────────────────────────────────────────────────
+      _buildBSP(tiles, rng, organic) {
+        const W = DungeonGenerator.WIDTH, H = DungeonGenerator.HEIGHT;
+        const BORDER = 2;
+
+        // minLeaf: at organic=0 → 10 (many rooms); at organic=0.68 → 22 (very few)
+        const minLeaf = Math.round(10 + organic * 18);
+
+        const root = new BSPNode(BORDER, BORDER, W - BORDER * 2, H - BORDER * 2);
+        root.split(rng, minLeaf);
+
+        const leaves = root.getLeaves();
+        const rooms = [];
+
+        for (const leaf of leaves) {
+          const pad = 1;
+          const maxW = leaf.w - pad * 2;
+          const maxH = leaf.h - pad * 2;
+          if (maxW < 5 || maxH < 5) continue;
+
+          // Low organic: rooms smaller than their leaf (distinct, with wall gaps).
+          // High organic: rooms fill the whole leaf (dilation will do the merging).
+          const shrink = Math.max(0, Math.round((1.0 - organic) * 4));
+          const rw = rng.int(Math.max(5, maxW - shrink), maxW);
+          const rh = rng.int(Math.max(5, maxH - shrink), maxH);
+          const rx = leaf.x + pad + rng.int(0, Math.max(0, maxW - rw));
+          const ry = leaf.y + pad + rng.int(0, Math.max(0, maxH - rh));
+          const type = this._roomType(rng);
+
+          const room = new Room(rx, ry, rw, rh, type);
+          leaf.room = room;
+          rooms.push(room);
+          this._carveRoom(tiles, room);
+
+          if (organic > 0.18) this._erodeRoomCorners(tiles, room, rng, organic);
+        }
+
+        // Corridor width: 1 tile at organic=0, up to 3 tiles at organic=0.68
+        const corrWidth = 1 + Math.floor(organic * 3.2);
+        this._connectBSP(tiles, root, rng, organic, corrWidth);
+        return rooms;
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Cave layout — high levels: cellular automata + chamber markers.
+      // Fill probability and CA threshold vary per key for unique caves.
+      // ─────────────────────────────────────────────────────────────────
+      _buildCave(tiles, rng, organic) {
+        const W = DungeonGenerator.WIDTH, H = DungeonGenerator.HEIGHT;
+        const BORDER = 2;
+        const caveRng = rng.fork('CAVE');
+
+        // Per-key fill probability: varies ±0.04 around a level-scaled base.
+        // More organic → denser fill → wider open caves with more tendrils.
+        const fillBase = 0.48 - (organic - 0.62) * 0.06;
+        const fillProb = fillBase + (caveRng.next() - 0.5) * 0.08;
+
+        for (let y = BORDER; y < H - BORDER; y++)
+          for (let x = BORDER; x < W - BORDER; x++)
+            tiles[y][x] = caveRng.next() < fillProb ? TileType.FLOOR : TileType.WALL;
+
+        // CA smoothing: number of passes and wall-count threshold both vary.
+        // Fewer passes at the lower end → rougher, more jagged caves.
+        // More passes at the deep end → smoother, rounder caverns.
+        const passBase = 3 + (organic - 0.62) / 0.38 * 3.5;      // 3–6.5
+        const passes = Math.round(passBase + (caveRng.next() - 0.5) * 1.5);
+        // Wall threshold: usually 5, occasionally 4 or 6 for different textures
+        const threshold = 4 + Math.round(caveRng.next() * 2);       // 4, 5, or 6
+
+        for (let iter = 0; iter < passes; iter++) {
+          const next = tiles.map(row => [...row]);
+          for (let y = BORDER; y < H - BORDER; y++) {
+            for (let x = BORDER; x < W - BORDER; x++) {
+              let walls = 0;
+              for (let dy = -1; dy <= 1; dy++)
+                for (let dx = -1; dx <= 1; dx++) {
+                  const t = tiles[y + dy]?.[x + dx];
+                  if (!t || t === TileType.WALL) walls++;
+                }
+              next[y][x] = walls >= threshold ? TileType.WALL : TileType.FLOOR;
+            }
+          }
+          for (let y = 0; y < H; y++) tiles[y] = next[y];
+        }
+
+        this._keepLargestFloor(tiles, W, H, BORDER);
+        return this._findCaveChambers(tiles, W, H, rng, 6 + Math.round(organic * 4));
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Corner erosion: converts room corners to wall so rooms gain an
+      // irregular, chamfered silhouette at mid-high organic values.
+      // The number of corner tiles removed scales with organic.
+      // ─────────────────────────────────────────────────────────────────
+      _erodeRoomCorners(tiles, room, rng, organic) {
+        if (room.w < 5 || room.h < 5) return;
+        // How many corner tiles to eat in each corner: 1–3
+        const depth = Math.min(room.w / 2 - 1, room.h / 2 - 1,
+          1 + Math.floor(organic * 2.8 + rng.next() * 1.5));
+        const corners = [
+          [room.x, room.y, 1, 1],
+          [room.right, room.y, -1, 1],
+          [room.x, room.bottom, 1, -1],
+          [room.right, room.bottom, -1, -1],
+        ];
+        for (const [cx, cy, sx, sy] of corners) {
+          for (let i = 0; i < depth; i++) {
+            for (let j = 0; j <= i; j++) {
+              const tx = cx + sx * j;
+              const ty = cy + sy * (i - j);
+              if (tiles[ty]?.[tx] === TileType.FLOOR) tiles[ty][tx] = TileType.WALL;
+            }
+          }
+        }
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Post-erosion: runs a lightweight CA pass over BSP-generated tiles
+      // to dissolve thin walls and give mid-level dungeons a cave feel
+      // without losing the underlying room/corridor skeleton.
+      // Intensity scales with organic so the effect is invisible at low
+      // levels and dominant in the blend zone.
+      // ─────────────────────────────────────────────────────────────────
+      _postErode(tiles, rng, organic) {
+        const W = DungeonGenerator.WIDTH, H = DungeonGenerator.HEIGHT;
+        const BORDER = 2;
+        const erodeRng = rng.fork('ERODE');
+
+        // Erosion probability: how likely a wall with many floor neighbours is
+        // converted to floor. Scales from ~5% at organic=0.22 to ~45% at 0.62.
+        const prob = Math.min(0.50, (organic - 0.18) / 0.44 * 0.55);
+
+        // One-pass stochastic erosion: wall tiles surrounded by ≥4 floor neighbours
+        // have a chance of becoming floor. This mimics a single rough CA iteration
+        // but with random sampling so every key produces a different erosion pattern.
+        for (let y = BORDER; y < H - BORDER; y++) {
+          for (let x = BORDER; x < W - BORDER; x++) {
+            if (tiles[y][x] !== TileType.WALL) continue;
+            let floors = 0;
+            for (let dy = -1; dy <= 1; dy++)
+              for (let dx = -1; dx <= 1; dx++) {
+                if (dx === 0 && dy === 0) continue;
+                const t = tiles[y + dy]?.[x + dx];
+                if (t && t !== TileType.WALL) floors++;
+              }
+            if (floors >= 4 && erodeRng.next() < prob)
+              tiles[y][x] = TileType.FLOOR;
+          }
+        }
+      }
+
+      _keepLargestFloor(tiles, W, H, border) {
+        const visited = new Uint8Array(W * H);
+        const DX = [-1, 1, 0, 0], DY = [0, 0, -1, 1];
+        let bestStart = -1, bestSize = 0;
+        const regions = [];
+
+        for (let sy = border; sy < H - border; sy++) {
+          for (let sx = border; sx < W - border; sx++) {
+            const idx = sy * W + sx;
+            if (visited[idx] || tiles[sy][sx] !== TileType.FLOOR) continue;
+
+            // BFS from (sx, sy)
+            const members = [];
+            const queue = [sx, sy];
+            visited[idx] = 1;
+            let head = 0;
+            while (head < queue.length) {
+              const x = queue[head++], y = queue[head++];
+              members.push(y * W + x);
+              for (let d = 0; d < 4; d++) {
+                const nx = x + DX[d], ny = y + DY[d];
+                if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+                const ni = ny * W + nx;
+                if (visited[ni] || tiles[ny][nx] !== TileType.FLOOR) continue;
+                visited[ni] = 1;
+                queue.push(nx, ny);
+              }
+            }
+            regions.push(members);
+            if (members.length > bestSize) { bestSize = members.length; bestStart = regions.length - 1; }
+          }
+        }
+
+        // Convert all non-largest floor regions to WALL
+        for (let i = 0; i < regions.length; i++) {
+          if (i === bestStart) continue;
+          for (const idx of regions[i]) {
+            tiles[(idx / W) | 0][idx % W] = TileType.WALL;
+          }
+        }
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Find open areas in a cave for feature placement.
+      // ─────────────────────────────────────────────────────────────────
+      _findCaveChambers(tiles, W, H, rng, targetCount) {
+        const BORDER = 3;
+        const candidates = [];
+
+        for (let y = BORDER; y < H - BORDER; y++) {
+          for (let x = BORDER; x < W - BORDER; x++) {
+            if (tiles[y][x] !== TileType.FLOOR) continue;
+            let open = 0;
+            for (let dy = -2; dy <= 2; dy++)
+              for (let dx = -2; dx <= 2; dx++)
+                if (tiles[y + dy]?.[x + dx] === TileType.FLOOR) open++;
+            if (open >= 20) candidates.push({ x, y, open });
+          }
+        }
+
+        // Shuffle candidates
+        const cr = rng.fork('CHMBR');
+        for (let i = candidates.length - 1; i > 0; i--) {
+          const j = cr.int(0, i);
+          const t = candidates[i]; candidates[i] = candidates[j]; candidates[j] = t;
+        }
+
+        // Pick spaced-out chambers
+        const chambers = [];
+        for (const c of candidates) {
+          if (chambers.some(ch => Math.abs(ch.cx - c.x) + Math.abs(ch.cy - c.y) < 14)) continue;
+          const w = cr.int(5, 9), h = cr.int(5, 8);
+          chambers.push(new Room(c.x - (w >> 1), c.y - (h >> 1), w, h, 'chamber'));
+          if (chambers.length >= targetCount) break;
+        }
+        return chambers;
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Carve a rectangular room into the tile grid.
+      // ─────────────────────────────────────────────────────────────────
+      _carveRoom(tiles, room) {
+        for (let y = room.y; y <= room.bottom; y++)
+          for (let x = room.x; x <= room.right; x++)
+            tiles[y][x] = TileType.FLOOR;
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Floor dilation: expands every floor tile outward by `radius` tiles
+      // using a square (Chebyshev) brush, converting wall neighbours to
+      // floor.  Running this after BSP merges rooms separated by thin walls
+      // into a single coherent open space.  A larger radius produces more
+      // cave-like merging; radius 0 is a no-op (low levels stay distinct).
+      // ─────────────────────────────────────────────────────────────────
+      _dilateFloor(tiles, W, H, radius) {
+        const BORDER = 2;
+        // Snapshot which tiles were floor before dilation so we only expand
+        // originals, not tiles that were just converted in this same pass.
+        const wasFloor = new Uint8Array(W * H);
+        for (let y = 0; y < H; y++)
+          for (let x = 0; x < W; x++)
+            if (tiles[y][x] === TileType.FLOOR || tiles[y][x] === TileType.CORRIDOR)
+              wasFloor[y * W + x] = 1;
+
+        for (let y = BORDER; y < H - BORDER; y++) {
+          for (let x = BORDER; x < W - BORDER; x++) {
+            if (!wasFloor[y * W + x]) continue;
+            for (let dy = -radius; dy <= radius; dy++) {
+              for (let dx = -radius; dx <= radius; dx++) {
+                const nx = x + dx, ny = y + dy;
+                if (nx < BORDER || nx >= W - BORDER || ny < BORDER || ny >= H - BORDER) continue;
+                if (tiles[ny][nx] === TileType.WALL) tiles[ny][nx] = TileType.FLOOR;
+              }
+            }
+          }
+        }
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Recursively connect BSP sibling subtrees with corridors.
+      // corrWidth controls how many tiles wide each corridor is carved.
+      // ─────────────────────────────────────────────────────────────────
+      _connectBSP(tiles, node, rng, organic, corrWidth = 1) {
+        if (!node.left && !node.right) return;
+        this._connectBSP(tiles, node.left, rng, organic, corrWidth);
+        this._connectBSP(tiles, node.right, rng, organic, corrWidth);
+
+        const ra = node.left?.findRoom();
+        const rb = node.right?.findRoom();
+        if (ra && rb) this._carveCorridorBetween(tiles, ra, rb, rng, organic, corrWidth);
+      }
+
+      _carveCorridorBetween(tiles, roomA, roomB, rng, organic, corrWidth = 1) {
+        const x1 = roomA.cx, y1 = roomA.cy;
+        const x2 = roomB.cx, y2 = roomB.cy;
+        const wobble = organic * organic * 0.92;
+        if (wobble < 0.03) {
+          this._carveL(tiles, x1, y1, x2, y2, rng, corrWidth);
+        } else {
+          this._carveDrunk(tiles, x1, y1, x2, y2, rng, wobble, corrWidth);
+        }
+      }
+
+      // L-shaped corridor with optional width (perpendicular thickness)
+      _carveL(tiles, x1, y1, x2, y2, rng, width = 1) {
+        if (rng.next() > 0.5) {
+          this._carveHLine(tiles, x1, x2, y1, width);
+          this._carveVLine(tiles, y1, y2, x2, width);
+        } else {
+          this._carveVLine(tiles, y1, y2, x1, width);
+          this._carveHLine(tiles, x1, x2, y2, width);
+        }
+      }
+
+      _carveHLine(tiles, x1, x2, y, width = 1) {
+        const W = DungeonGenerator.WIDTH, H = DungeonGenerator.HEIGHT;
+        const [lo, hi] = x1 < x2 ? [x1, x2] : [x2, x1];
+        const half = (width - 1) >> 1;
+        for (let x = lo; x <= hi; x++) {
+          for (let ow = -half; ow <= half; ow++) {
+            const ny = y + ow;
+            if (ny >= 0 && ny < H && x >= 0 && x < W)
+              if (tiles[ny][x] === TileType.WALL) tiles[ny][x] = TileType.CORRIDOR;
+          }
+        }
+      }
+
+      _carveVLine(tiles, y1, y2, x, width = 1) {
+        const W = DungeonGenerator.WIDTH, H = DungeonGenerator.HEIGHT;
+        const [lo, hi] = y1 < y2 ? [y1, y2] : [y2, y1];
+        const half = (width - 1) >> 1;
+        for (let y = lo; y <= hi; y++) {
+          for (let ow = -half; ow <= half; ow++) {
+            const nx = x + ow;
+            if (y >= 0 && y < H && nx >= 0 && nx < W)
+              if (tiles[y][nx] === TileType.WALL) tiles[y][nx] = TileType.CORRIDOR;
+          }
+        }
+      }
+
+      // Drunk-walk corridor with optional width brush
+      _carveDrunk(tiles, x1, y1, x2, y2, rng, wobble, width = 1) {
+        const W = DungeonGenerator.WIDTH, H = DungeonGenerator.HEIGHT;
+        let x = x1, y = y1;
+        const half = (width - 1) >> 1;
+        const maxSteps = (Math.abs(x2 - x1) + Math.abs(y2 - y1)) * 3 + 80;
+
+        for (let step = 0; step < maxSteps; step++) {
+          // Paint a width×width brush at current position
+          for (let bdy = -half; bdy <= half; bdy++) {
+            for (let bdx = -half; bdx <= half; bdx++) {
+              const nx = x + bdx, ny = y + bdy;
+              if (nx >= 1 && nx < W - 1 && ny >= 1 && ny < H - 1)
+                if (tiles[ny][nx] === TileType.WALL) tiles[ny][nx] = TileType.CORRIDOR;
+            }
+          }
+          if (x === x2 && y === y2) break;
+
+          let dx = 0, dy = 0;
+          if (rng.next() > wobble) {
+            if (Math.abs(x2 - x) >= Math.abs(y2 - y)) dx = x2 > x ? 1 : -1;
+            else dy = y2 > y ? 1 : -1;
+          } else {
+            const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+            [dx, dy] = DIRS[rng.int(0, 3)];
+          }
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 1 && nx < W - 1 && ny >= 1 && ny < H - 1) { x = nx; y = ny; }
+        }
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Door placement — scans room perimeters for corridor adjacency.
+      // ─────────────────────────────────────────────────────────────────
+      _placeDoors(tiles, rooms, rng, organic) {
+        const W = DungeonGenerator.WIDTH, H = DungeonGenerator.HEIGHT;
+        const prob = Math.max(0.04, 0.72 - organic * 0.85);
+
+        for (const room of rooms) {
+          if (room.type === 'chamber') continue; // caves have no doors
+
+          // Top and bottom edges
+          for (let x = room.x; x <= room.right; x++) {
+            for (const y of [room.y - 1, room.bottom + 1]) {
+              if (y < 0 || y >= H) continue;
+              if (tiles[y][x] === TileType.CORRIDOR && rng.next() < prob)
+                tiles[y][x] = TileType.DOOR;
+            }
+          }
+          // Left and right edges
+          for (let y = room.y; y <= room.bottom; y++) {
+            for (const x of [room.x - 1, room.right + 1]) {
+              if (x < 0 || x >= W) continue;
+              if (tiles[y][x] === TileType.CORRIDOR && rng.next() < prob)
+                tiles[y][x] = TileType.DOOR;
+            }
+          }
+        }
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Stairs — placed in the first and last room.
+      // ─────────────────────────────────────────────────────────────────
+      _placeStairs(tiles, rooms, rng) {
+        if (rooms.length < 2) return { upStairs: null, downStairs: null };
+        const first = rooms[0], last = rooms[rooms.length - 1];
+        const up = first.innerTile(rng);
+        const down = last.innerTile(rng);
+        tiles[up.y][up.x] = TileType.STAIRS_UP;
+        tiles[down.y][down.x] = TileType.STAIRS_DOWN;
+        return { upStairs: up, downStairs: down };
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Feature placement — driven by level, room type, and organicFactor.
+      // ─────────────────────────────────────────────────────────────────
+      _placeFeatures(tiles, rooms, rng) {
+        const level = this._level;
+        const organic = DungeonGenerator.organicFactor(level);
+        const fr = rng.fork('FEAT');
+        const placed = [];
+
+        const add = (type, x, y) => {
+          // Don't overwrite stairs or doors
+          const t = tiles[y]?.[x];
+          if (!t || t === TileType.STAIRS_UP || t === TileType.STAIRS_DOWN ||
+            t === TileType.DOOR || t === TileType.WALL || t === TileType.VOID) return;
+          if (placed.some(f => f.x === x && f.y === y)) return;
+          placed.push({ type, x, y });
+        };
+
+        for (const room of rooms) {
+          const isCave = room.type === 'chamber';
+
+          // ── Pillars in large carved rooms ──────────────────────
+          if (!isCave && room.w >= 7 && room.h >= 7 && level < 18 && fr.next() < 0.45) {
+            add(FeatureType.PILLAR, room.x + 1, room.y + 1);
+            add(FeatureType.PILLAR, room.right - 1, room.y + 1);
+            add(FeatureType.PILLAR, room.x + 1, room.bottom - 1);
+            add(FeatureType.PILLAR, room.right - 1, room.bottom - 1);
+          }
+
+          // ── Well — any room ────────────────────────────────────
+          if (fr.next() < 0.18) {
+            const p = room.innerTile(fr);
+            add(FeatureType.WELL, p.x, p.y);
+          }
+
+          // ── Vault room ─────────────────────────────────────────
+          if (room.type === 'vault') {
+            const chests = fr.int(2, 4);
+            for (let i = 0; i < chests; i++) {
+              const p = room.innerTile(fr);
+              add(FeatureType.CHEST, p.x, p.y);
+            }
+          } else if (fr.next() < 0.10) {
+            // Occasional lone chest in any room
+            const p = room.innerTile(fr);
+            add(FeatureType.CHEST, p.x, p.y);
+          }
+
+          // ── Crypt room ─────────────────────────────────────────
+          if (room.type === 'crypt') {
+            const count = fr.int(2, 4);
+            for (let i = 0; i < count; i++) {
+              const p = room.innerTile(fr, 1);
+              add(FeatureType.SARCOPHAGUS, p.x, p.y);
+            }
+          }
+
+          // ── Armory room ────────────────────────────────────────
+          if (room.type === 'armory') {
+            const racks = fr.int(1, 3);
+            for (let i = 0; i < racks; i++) {
+              const p = room.innerTile(fr, 1);
+              add(FeatureType.WEAPON_CACHE, p.x, p.y);
+            }
+          } else if (level >= 2 && fr.next() < 0.10) {
+            const p = room.innerTile(fr);
+            add(FeatureType.WEAPON_CACHE, p.x, p.y);
+          }
+
+          // ── Shrine room ────────────────────────────────────────
+          if (room.type === 'shrine' && level >= 5) {
+            add(FeatureType.ALTAR, room.cx, room.cy);
+          } else if (level >= 5 && fr.next() < 0.08) {
+            const p = room.innerTile(fr);
+            add(FeatureType.ALTAR, p.x, p.y);
+          }
+
+          // ── Bone piles at mid/high levels ──────────────────────
+          if (level >= 4 && fr.next() < 0.14 + organic * 0.20) {
+            const p = room.innerTile(fr);
+            add(FeatureType.BONE_PILE, p.x, p.y);
+          }
+
+          // ── Dark pools at mid levels ───────────────────────────
+          if (level >= 7 && fr.next() < 0.14 + organic * 0.15) {
+            const p = room.innerTile(fr);
+            add(FeatureType.DARK_POOL, p.x, p.y);
+          }
+
+          // ── Mushrooms in organic cave levels ───────────────────
+          if (level >= 10 && organic > 0.4 && fr.next() < organic * 0.35) {
+            const p = room.innerTile(fr);
+            add(FeatureType.MUSHROOM, p.x, p.y);
+          }
+
+          // ── Runic glyphs at mid-high levels ────────────────────
+          if (level >= 8 && fr.next() < 0.10 + organic * 0.12) {
+            const p = room.innerTile(fr);
+            add(FeatureType.RUNIC_GLYPH, p.x, p.y);
+          }
+
+          // ── Lava vents at deep levels ──────────────────────────
+          if (level >= 15 && fr.next() < (level - 14) * 0.06) {
+            const p = room.innerTile(fr);
+            add(FeatureType.LAVA_VENT, p.x, p.y);
+          }
+        }
+
+        return placed;
+      }
+
+      // ─────────────────────────────────────────────────────────────────
+      // Room type selection — probability scales with level.
+      // ─────────────────────────────────────────────────────────────────
+      _roomType(rng) {
+        const level = this._level;
+        const r = rng.next();
+        const vault = Math.min(0.14, level * 0.006);
+        const crypt = Math.min(0.18, (level - 1) * 0.008);
+        const armory = Math.min(0.14, (level - 1) * 0.006);
+        const shrine = Math.min(0.12, Math.max(0, (level - 4) * 0.010));
+        if (r < vault) return 'vault';
+        if (r < vault + crypt) return 'crypt';
+        if (r < vault + crypt + armory) return 'armory';
+        if (r < vault + crypt + armory + shrine) return 'shrine';
+        return 'normal';
+      }
+    }
+
+    /* ===================================================================
+       DungeonRenderer  —  Draws a DungeonMap to an HTML canvas element.
+    
+       Render pipeline:
+         1. ImageData pixel fill  — tile colors with elevation-style jitter
+         2. Feature overlays      — well/chest/crypt icons drawn as canvas 2D
+         3. Stair markers         — directional arrow symbols
+         4. Door markers          — perpendicular lines across corridors
+         5. Vignette              — radial edge darkening
+       =================================================================== */
+    class DungeonRenderer {
+      static TILE_SIZE = 10;
+
+      constructor(canvas) {
+        this._canvas = canvas;
+        this._ctx = canvas.getContext('2d');
+        this._ts = DungeonRenderer.TILE_SIZE;
+      }
+
+      get tileSize() { return this._ts; }
+
+      render(map) {
+        const ts = this._ts;
+        const cw = map.width * ts;
+        const ch = map.height * ts;
+        this._canvas.width = cw;
+        this._canvas.height = ch;
+        const ctx = this._ctx;
+
+        // Level-dependent color shift: walls get bluer/darker at deeper levels
+        const depth = Math.min(1.0, map.level / 28);
+
+        // ── 1. ImageData tile fill ───────────────────────────────
+        const img = ctx.createImageData(cw, ch);
+        const d = img.data;
+        for (let ty = 0; ty < map.height; ty++) {
+          for (let tx = 0; tx < map.width; tx++) {
+            const tile = map.tiles[ty][tx];
+            const c = this._tileColor(tile, tx, ty, depth);
+            for (let py = 0; py < ts; py++) {
+              for (let px = 0; px < ts; px++) {
+                const i = ((ty * ts + py) * cw + (tx * ts + px)) * 4;
+                d[i] = c.r; d[i + 1] = c.g; d[i + 2] = c.b; d[i + 3] = 255;
+              }
+            }
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+
+        // ── 2. Feature overlays ──────────────────────────────────
+        this._drawFeatures(ctx, map, ts);
+
+        // ── 3. Stairs ────────────────────────────────────────────
+        this._drawStairs(ctx, map, ts);
+
+        // ── 4. Doors ─────────────────────────────────────────────
+        this._drawDoors(ctx, map, ts);
+
+        // ── 5. Vignette ──────────────────────────────────────────
+        const vg = ctx.createRadialGradient(cw * .5, ch * .5, ch * .1, cw * .5, ch * .5, ch * .72);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, 'rgba(0,0,0,0.60)');
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, cw, ch);
+      }
+
+      /**
+       * Compute shaded color for a tile, with per-tile hash jitter and
+       * depth-based color interpolation (warmer at surface, colder deeper).
+       */
+      _tileColor(tile, tx, ty, depth) {
+        // Interpolate wall color from warm-stone to blue-black with depth
+        let { r, g, b } = tile;
+
+        if (tile === TileType.WALL) {
+          r = Math.round(42 - depth * 18);
+          g = Math.round(38 - depth * 16);
+          b = Math.round(52 + depth * 12);
+        } else if (tile === TileType.FLOOR) {
+          r = Math.round(68 - depth * 22);
+          g = Math.round(60 - depth * 20);
+          b = Math.round(50 - depth * 5 + depth * 12);
+        } else if (tile === TileType.CORRIDOR) {
+          r = Math.round(52 - depth * 16);
+          g = Math.round(46 - depth * 14);
+          b = Math.round(38 - depth * 2 + depth * 10);
+        }
+
+        // Hash jitter — same technique as realm-mapper
+        const hash = ((tx * 2357 ^ ty * 8731) * 2654435761) >>> 0;
+        const jitter = ((hash & 0xFF) / 255.0 - 0.5) * (tile === TileType.WALL ? 0.14 : 0.10);
+        const f = 1.0 + jitter;
+        const cl = v => Math.max(0, Math.min(255, Math.round(v * f)));
+        return { r: cl(r), g: cl(g), b: cl(b) };
+      }
+
+      /** Draw feature icons (well, chest, crypt, etc.) at their tile positions. */
+      _drawFeatures(ctx, map, ts) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (const feat of map.features) {
+          const cx = feat.x * ts + ts * 0.5;
+          const cy = feat.y * ts + ts * 0.5;
+          this._drawFeatureIcon(ctx, feat.type, cx, cy, ts);
+        }
+        ctx.restore();
+      }
+
+      /** Draw a single feature icon centered at (cx, cy) within ts pixels. */
+      _drawFeatureIcon(ctx, type, cx, cy, ts) {
+        const s = ts * 0.82;
+        const r = s * 0.48;
+
+        // Backdrop circle
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 0.8, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = type.color + 'dd';
+        ctx.fill();
+
+        // Icon glyph
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+        ctx.lineWidth = 0.8;
+
+        switch (type) {
+          case FeatureType.WELL: {
+            // Concentric rings (water surface)
+            ctx.strokeStyle = 'rgba(120,200,255,0.85)';
+            ctx.lineWidth = 0.7;
+            for (const ri of [r * 0.28, r * 0.55]) {
+              ctx.beginPath(); ctx.arc(cx, cy, ri, 0, Math.PI * 2); ctx.stroke();
+            }
+            break;
+          }
+          case FeatureType.CHEST: {
+            // Chest: rectangle + lid line
+            const bw = r * 1.3, bh = r * 0.9;
+            ctx.fillStyle = 'rgba(255,220,80,0.9)';
+            ctx.fillRect(cx - bw / 2, cy - bh / 2, bw, bh);
+            ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+            ctx.lineWidth = 0.8;
+            ctx.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
+            ctx.beginPath();
+            ctx.moveTo(cx - bw / 2, cy); ctx.lineTo(cx + bw / 2, cy); ctx.stroke();
+            // Latch dot
+            ctx.beginPath(); ctx.arc(cx, cy, 1.2, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fill();
+            break;
+          }
+          case FeatureType.WEAPON_CACHE: {
+            // Crossed swords
+            ctx.strokeStyle = 'rgba(220,180,120,0.9)';
+            ctx.lineWidth = 1.4;
+            const wr = r * 0.72;
+            ctx.beginPath(); ctx.moveTo(cx - wr, cy - wr); ctx.lineTo(cx + wr, cy + wr); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx + wr, cy - wr); ctx.lineTo(cx - wr, cy + wr); ctx.stroke();
+            break;
+          }
+          case FeatureType.SARCOPHAGUS: {
+            // Coffin shape
+            const sw = r * 1.0, sh = r * 1.3;
+            ctx.fillStyle = 'rgba(160,155,180,0.9)';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - sh);
+            ctx.lineTo(cx + sw * 0.6, cy - sh * 0.3);
+            ctx.lineTo(cx + sw * 0.5, cy + sh);
+            ctx.lineTo(cx - sw * 0.5, cy + sh);
+            ctx.lineTo(cx - sw * 0.6, cy - sh * 0.3);
+            ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 0.6; ctx.stroke();
+            // Cross
+            ctx.strokeStyle = 'rgba(80,70,100,0.9)'; ctx.lineWidth = 1.0;
+            ctx.beginPath(); ctx.moveTo(cx, cy - sh * 0.5); ctx.lineTo(cx, cy + sh * 0.5); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx - sw * 0.3, cy); ctx.lineTo(cx + sw * 0.3, cy); ctx.stroke();
+            break;
+          }
+          case FeatureType.PILLAR: {
+            // Solid circle with ring
+            ctx.beginPath(); ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(50,48,68,0.95)'; ctx.fill();
+            ctx.strokeStyle = 'rgba(100,95,120,0.7)'; ctx.lineWidth = 0.8; ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx, cy, r * 0.45, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(80,75,100,0.6)'; ctx.stroke();
+            break;
+          }
+          case FeatureType.ALTAR: {
+            // Dark altar: cross over rectangle
+            const aw = r * 1.2, ah = r * 0.7;
+            ctx.fillStyle = 'rgba(120,20,20,0.9)';
+            ctx.fillRect(cx - aw / 2, cy - ah / 2, aw, ah);
+            ctx.strokeStyle = 'rgba(200,60,60,0.8)'; ctx.lineWidth = 1.0;
+            const arm = r * 0.6;
+            ctx.beginPath(); ctx.moveTo(cx, cy - arm * 1.2); ctx.lineTo(cx, cy + arm * 0.8); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx - arm, cy - arm * 0.2); ctx.lineTo(cx + arm, cy - arm * 0.2); ctx.stroke();
+            break;
+          }
+          case FeatureType.BONE_PILE: {
+            // Scattered dots
+            ctx.fillStyle = 'rgba(200,190,170,0.8)';
+            for (const [ox, oy] of [[-r * .4, -r * .2], [r * .3, -r * .3], [0, r * .3], [-r * .2, r * .4], [r * .4, r * .1]]) {
+              ctx.beginPath(); ctx.arc(cx + ox, cy + oy, 1.2, 0, Math.PI * 2); ctx.fill();
+            }
+            break;
+          }
+          case FeatureType.DARK_POOL: {
+            // Ripple rings, dark blue
+            for (const ri of [r * 0.32, r * 0.62, r * 0.90]) {
+              ctx.beginPath(); ctx.arc(cx, cy, ri, 0, Math.PI * 2);
+              ctx.strokeStyle = `rgba(40,100,180,${0.9 - ri / r * 0.5})`; ctx.lineWidth = 0.7; ctx.stroke();
+            }
+            break;
+          }
+          case FeatureType.MUSHROOM: {
+            // Small mushroom cap
+            ctx.fillStyle = 'rgba(180,130,180,0.9)';
+            ctx.beginPath(); ctx.arc(cx, cy - r * 0.15, r * 0.65, Math.PI, 0); ctx.fill();
+            ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 0.5; ctx.stroke();
+            ctx.strokeStyle = 'rgba(200,170,200,0.7)'; ctx.lineWidth = 1.0;
+            ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.15); ctx.lineTo(cx, cy + r * 0.6); ctx.stroke();
+            break;
+          }
+          case FeatureType.LAVA_VENT: {
+            // Hot spiky burst
+            ctx.fillStyle = 'rgba(255,120,20,0.9)';
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const a = (i / 8) * Math.PI * 2;
+              const rr = i % 2 === 0 ? r * 0.9 : r * 0.5;
+              i === 0 ? ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr)
+                : ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+            }
+            ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.arc(cx, cy, r * 0.28, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,220,60,0.9)'; ctx.fill();
+            break;
+          }
+          case FeatureType.RUNIC_GLYPH: {
+            // Angular rune pattern
+            ctx.strokeStyle = 'rgba(80,160,220,0.9)'; ctx.lineWidth = 1.0;
+            const gr = r * 0.7;
+            ctx.beginPath(); ctx.moveTo(cx, cy - gr); ctx.lineTo(cx + gr, cy + gr * 0.5); ctx.lineTo(cx - gr, cy + gr * 0.5); ctx.closePath(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx, cy + gr * 0.5); ctx.lineTo(cx, cy - gr * 0.5); ctx.stroke();
+            break;
+          }
+        }
+      }
+
+      /** Draw up/down stair markers. */
+      _drawStairs(ctx, map, ts) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold ' + (ts * 0.72) + 'px sans-serif';
+
+        for (const [pos, glyph, col] of [
+          [map.upStairs, '▲', 'rgba(120,180,240,0.9)'],
+          [map.downStairs, '▼', 'rgba(60,110,180,0.9)'],
+        ]) {
+          if (!pos) continue;
+          const cx = pos.x * ts + ts * 0.5, cy = pos.y * ts + ts * 0.5;
+          ctx.fillStyle = 'rgba(0,0,0,0.7)';
+          ctx.fillText(glyph, cx + 0.5, cy + 0.5);
+          ctx.fillStyle = col;
+          ctx.fillText(glyph, cx, cy);
+        }
+        ctx.restore();
+      }
+
+      /** Draw doors as perpendicular lines across their corridor tile. */
+      _drawDoors(ctx, map, ts) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(180,110,40,0.90)';
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+
+        for (let ty = 0; ty < map.height; ty++) {
+          for (let tx = 0; tx < map.width; tx++) {
+            if (map.tiles[ty][tx] !== TileType.DOOR) continue;
+            // Detect orientation by checking horizontal vs vertical neighbors
+            const lw = (map.tileAt(tx - 1, ty) === TileType.WALL || map.tileAt(tx - 1, ty) === TileType.VOID);
+            const rw = (map.tileAt(tx + 1, ty) === TileType.WALL || map.tileAt(tx + 1, ty) === TileType.VOID);
+            const x0 = tx * ts, y0 = ty * ts;
+            ctx.beginPath();
+            if (lw && rw) {
+              // Horizontal door — draw vertical bar
+              ctx.moveTo(x0 + ts * 0.5, y0 + ts * 0.12);
+              ctx.lineTo(x0 + ts * 0.5, y0 + ts * 0.88);
+            } else {
+              // Vertical door — draw horizontal bar
+              ctx.moveTo(x0 + ts * 0.12, y0 + ts * 0.5);
+              ctx.lineTo(x0 + ts * 0.88, y0 + ts * 0.5);
+            }
+            ctx.stroke();
+            // Door frame dots
+            ctx.fillStyle = 'rgba(210,150,60,0.8)';
+            ctx.beginPath(); ctx.arc(x0 + ts * 0.5, y0 + ts * 0.5, 1.5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    /* ===================================================================
+       DungeonNamer  —  Deterministic dungeon name from key + level.
+       =================================================================== */
+    class DungeonNamer {
+      static generate(key, level) {
+        const rng = new SeededRNG(key + '_NAME_L' + level);
+
+        const prefixPool = level <= 4 ? ['Ancient', 'Sunken', 'Buried', 'Crumbling', 'Lost'] :
+          level <= 9 ? ['Forgotten', 'Shadowed', 'Rotting', 'Abandoned', 'Cursed'] :
+            level <= 14 ? ['Deep', 'Black', 'Festering', 'Dread', 'Hollow'] :
+              level <= 20 ? ['Abyssal', 'Fell', 'Void-Touched', 'Blighted', 'Corrupted'] :
+                ['Primordial', 'Eldritch', 'Infernal', 'Accursed', 'Nightmare'];
+
+        const typePool = level <= 4 ? ['Cellar', 'Tomb', 'Vault', 'Passage', 'Undercroft'] :
+          level <= 9 ? ['Labyrinth', 'Catacombs', 'Dungeon', 'Warrens', 'Crypts'] :
+            level <= 14 ? ['Depths', 'Sanctum', 'Hollows', 'Underhalls', 'Cryptworks'] :
+              level <= 20 ? ['Abyss', 'Underdark', 'Chasm', 'Voidways', 'Nether'] :
+                ['Maw', 'Inferno', 'Nethervoid', 'Deep', 'Nightmare Realm'];
+
+        const nameP = ['Al', 'Bel', 'Cal', 'Dor', 'Far', 'Gal', 'Kel', 'Mor', 'Nel', 'Ral', 'Zan', 'Keth', 'Vex', 'Ux', 'Zar'];
+        const nameS = ['ax', 'oth', 'ur', 'ak', 'en', 'ix', 'eth', 'rix', 'ul', 'an', 'kor', 'mar', 'dun', 'vor'];
+
+        const pre = prefixPool[rng.int(0, prefixPool.length - 1)];
+        const type = typePool[rng.int(0, typePool.length - 1)];
+        const n1 = nameP[rng.int(0, nameP.length - 1)];
+        const n2 = nameP[rng.int(0, nameP.length - 1)];
+        const ns = nameS[rng.int(0, nameS.length - 1)];
+        const name = rng.next() > 0.45 ? n1 + ns : n1 + "'" + n2.toLowerCase() + ns;
+
+        const styleNames = ['Surface Delve', 'Surface Delve', 'Surface Delve',
+          'Carved Halls', 'Carved Halls', 'Carved Halls',
+          'Stone Labyrinth', 'Stone Labyrinth', 'Stone Labyrinth', 'Stone Labyrinth',
+          'Ancient Warren', 'Ancient Warren', 'Ancient Warren', 'Ancient Warren',
+          'Deep Ruins', 'Deep Ruins', 'Deep Ruins', 'Deep Ruins',
+          'Underdark', 'Underdark', 'Underdark', 'Underdark',
+          'Primordial Cavern', 'Primordial Cavern', 'Primordial Cavern', 'Primordial Cavern',
+          'Abyssal Depths', 'Abyssal Depths', 'Abyssal Depths', 'Abyssal Depths'];
+
+        return {
+          title: 'The ' + pre + ' ' + type + ' of ' + name,
+          styleName: styleNames[Math.min(level - 1, styleNames.length - 1)],
+        };
+      }
+    }
+
+    /* ===================================================================
+       DungeonMapperApp  —  UI controller: wires DOM to generator/renderer.
+       =================================================================== */
+    class DungeonMapperApp {
+      constructor() {
+        this._canvas = document.getElementById('dungeonCanvas');
+        this._renderer = new DungeonRenderer(this._canvas);
+        this._map = null;
+
+        this._bindEvents();
+        // Auto-generate on load
+        document.getElementById('overlay').classList.remove('hidden');
+        requestAnimationFrame(() => this._mapper());
+      }
+
+      _bindEvents() {
+        document.getElementById('mapperBtn').addEventListener('click', () => this._mapperWithOverlay());
+        document.getElementById('randomBtn').addEventListener('click', () => this._randomize());
+        document.getElementById('copyBtn').addEventListener('click', () => this._copyKey());
+        document.getElementById('exportBtn').addEventListener('click', () => this._exportPNG());
+
+        const slider = document.getElementById('levelSlider');
+        slider.addEventListener('input', e => this._updateLevelDisplay(parseInt(e.target.value)));
+        slider.addEventListener('change', e => this._mapperWithOverlay());
+
+        this._canvas.addEventListener('mousemove', e => this._onHover(e));
+        this._canvas.addEventListener('mouseleave', () => this._clearHover());
+      }
+
+      _updateLevelDisplay(level) {
+        const organic = DungeonGenerator.organicFactor(level);
+        document.getElementById('levelNum').textContent = level;
+        document.getElementById('levelTypeName').textContent = DungeonNamer.generate('_', level).styleName;
+        document.getElementById('styleBarFill').style.width = (organic * 100).toFixed(1) + '%';
+      }
+
+      _randomize() {
+        document.getElementById('seedInput').value = SeededRNG.randomKey();
+        document.getElementById('levelSlider').value = Math.floor(Math.random() * 30) + 1;
+        this._updateLevelDisplay(parseInt(document.getElementById('levelSlider').value));
+        this._mapperWithOverlay();
+      }
+
+      _mapperWithOverlay() {
+        const overlay = document.getElementById('overlay');
+        const msg = document.getElementById('overlayMsg');
+        overlay.classList.remove('hidden');
+
+        const level = parseInt(document.getElementById('levelSlider').value);
+        const organic = DungeonGenerator.organicFactor(level);
+        const msgs = organic < 0.35
+          ? ['Chiseling stone walls...', 'Cutting corridors...', 'Sealing the vault...']
+          : organic < 0.72
+            ? ['Delving deeper...', 'Winding the passages...', 'Setting the traps...']
+            : ['Shaping the rock...', 'Smoothing the cave...', 'Placing the darkness...'];
+
+        let mi = 0;
+        msg.textContent = msgs[mi++];
+
+        const cycle = setInterval(() => {
+          if (mi < msgs.length) { msg.textContent = msgs[mi++]; }
+        }, 120);
+
+        setTimeout(() => {
+          clearInterval(cycle);
+          this._mapper();
+          overlay.classList.add('hidden');
+        }, msgs.length * 120 + 80);
+      }
+
+      _mapper() {
+        const key = document.getElementById('seedInput').value.trim().toUpperCase() || SeededRNG.randomKey();
+        const level = parseInt(document.getElementById('levelSlider').value) || 1;
+
+        document.getElementById('seedInput').value = key;
+        this._updateLevelDisplay(level);
+
+        const ts = DungeonRenderer.TILE_SIZE;
+        const organic = DungeonGenerator.organicFactor(level);
+        // Only enforce minimum floor bbox on organic levels above 10.
+        // 120px ÷ TILE_SIZE = minimum tile span in each axis.
+        const MIN_PX = 200;
+        const minTiles = Math.ceil(MIN_PX / ts);
+        const needsCheck = level > 10 && organic > 0;
+        const MAX_TRIES = 12;
+
+        let map, attempt = 0, usedKey = key;
+        do {
+          // On retries append a numeric suffix so the RNG seed is different
+          // while the sidebar still shows the original user-facing key.
+          const genKey = attempt === 0 ? key : key + '_R' + attempt;
+          const gen = new DungeonGenerator({ key: genKey, level });
+          map = gen.generate();
+          attempt++;
+
+          if (!needsCheck) break;
+          const b = map.stats.floorBounds;
+          if (b.w * ts >= MIN_PX && b.h * ts >= MIN_PX) break;
+        } while (attempt < MAX_TRIES);
+
+        // If we retried, update the displayed key so the result is still
+        // reproducible (user can copy the suffixed key to get the same map).
+        if (attempt > 1) {
+          usedKey = key + '_R' + (attempt - 1);
+          document.getElementById('seedInput').value = usedKey;
+        }
+
+        this._map = map;
+        this._renderer.render(this._map);
+        this._updateSidebar();
+        document.getElementById('overlay').classList.add('hidden');
+      }
+
+      _copyKey() {
+        const key = document.getElementById('seedInput').value;
+        if (navigator.clipboard) navigator.clipboard.writeText(key).catch(() => { });
+        const btn = document.getElementById('copyBtn');
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = orig), 1400);
+      }
+
+      _exportPNG() {
+        if (!this._map) return;
+        const a = document.createElement('a');
+        a.download = 'dungeon-' + this._map.key + '-L' + this._map.level + '.png';
+        a.href = this._canvas.toDataURL('image/png');
+        a.click();
+      }
+
+      _onHover(e) {
+        if (!this._map) return;
+        const rect = e.target.getBoundingClientRect();
+        const ts = this._renderer.tileSize;
+        const tx = Math.floor((e.clientX - rect.left) / ts);
+        const ty = Math.floor((e.clientY - rect.top) / ts);
+        const tile = this._map.tileAt(tx, ty);
+        const feat = this._map.featureAt(tx, ty);
+
+        document.getElementById('tileInfo').innerHTML =
+          '<span class="t-name">' + tile.label + '</span>' +
+          (feat ? '<span style="color:' + feat.type.color + ';display:block;margin-bottom:2px">&#9670; ' + feat.type.label + '</span>' : '') +
+          'Coord &nbsp;&nbsp; (' + tx + ', ' + ty + ')<br>' +
+          'Room &nbsp;&nbsp;&nbsp; ' + (this._roomAtTile(tx, ty) || '&mdash;');
+
+        const tt = document.getElementById('tooltip');
+        tt.style.display = 'block';
+        tt.style.left = Math.min(e.clientX + 14, window.innerWidth - 190) + 'px';
+        tt.style.top = (e.clientY + 14) + 'px';
+        tt.innerHTML = '<strong>' + (feat ? feat.type.label : tile.label) + '</strong>' +
+          (feat ? '' : tile.passable ? 'Passable' : 'Impassable');
+      }
+
+      _roomAtTile(tx, ty) {
+        if (!this._map) return null;
+        const room = this._map.rooms.find(r => r.contains(tx, ty));
+        if (!room) return null;
+        const labels = { normal: 'Normal Room', vault: 'Vault', crypt: 'Crypt', armory: 'Armory', shrine: 'Shrine', chamber: 'Cave Chamber' };
+        return labels[room.type] || room.type;
+      }
+
+      _clearHover() {
+        document.getElementById('tooltip').style.display = 'none';
+        document.getElementById('tileInfo').textContent = 'Hover over the map to inspect tiles.';
+      }
+
+      _updateSidebar() {
+        const map = this._map;
+        const naming = DungeonNamer.generate(map.key, map.level);
+
+        document.getElementById('dungeonTitle').textContent = naming.title;
+        document.getElementById('dungeonSub').innerHTML =
+          naming.styleName + '<br><span style="color:var(--gold-dim);letter-spacing:.1em">Key: ' +
+          map.key + ' &middot; L' + map.level + '</span>';
+
+        // Danger stars
+        const stars = Math.min(5, Math.ceil(map.level / 6));
+        const starStr = '&#9733;'.repeat(stars) + '<span style="color:var(--text-faint)">&#9733;</span>'.repeat(5 - stars);
+
+        // Room type summary
+        const rtCounts = {};
+        for (const r of map.rooms) rtCounts[r.type] = (rtCounts[r.type] || 0) + 1;
+        const rtStr = Object.entries(rtCounts)
+          .map(([t, n]) => n + ' ' + (t === 'normal' ? 'room' : t) + (n > 1 ? 's' : ''))
+          .join(', ');
+
+        document.getElementById('mapStats').innerHTML =
+          '<div class="stat-row"><span class="stat-key">Danger</span><span class="stat-val"><span class="danger-stars">' + starStr + '</span></span></div>' +
+          '<div class="stat-row"><span class="stat-key">Style</span><span class="stat-val">' + naming.styleName + '</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Rooms</span><span class="stat-val">' + map.rooms.length + '</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Room Types</span><span class="stat-val" style="font-size:.62rem">' + rtStr + '</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Features</span><span class="stat-val">' + map.features.length + '</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Open Tiles</span><span class="stat-val">' + map.stats.floorPct + '%</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Grid</span><span class="stat-val">' + map.width + ' &times; ' + map.height + '</span></div>';
+
+        // Feature list
+        const featEl = document.getElementById('featureList');
+        featEl.innerHTML = '';
+        if (map.features.length === 0) {
+          featEl.innerHTML = '<span style="font-size:.62rem;color:var(--text-faint)">None on this level.</span>';
+          return;
+        }
+        const counts = map.stats.counts;
+        for (const [label, count] of Object.entries(counts)) {
+          const ft = FEATURE_LIST.find(f => f.label === label);
+          const item = document.createElement('div');
+          item.className = 'feat-item';
+          item.innerHTML =
+            '<span class="feat-dot" style="background:' + (ft?.color || '#888') + '"></span>' +
+            '<span class="feat-label">' + label + '</span>' +
+            '<span class="feat-count">' + count + '</span>';
+          featEl.appendChild(item);
+        }
+      }
+    }
+
+    // ── Boot ─────────────────────────────────────────────────────────────
+    new DungeonMapperApp();
+  </script>
+</body>
+
+</html>

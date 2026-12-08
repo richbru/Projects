@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet"
+        href="https://ajax.googleapis.com/ajax/libs/jqueryui/1.14.1/themes/smoothness/jquery-ui.css" />
+    <title>Date Add</title>
+    <style>
+        * {
+            font-family: monospace;
+            font-size: 10pt;
+            line-height: 13pt;
+        }
+
+        .lefty {
+            float: left;
+            margin-right: 60px;
+            width: 270px;
+        }
+
+        .clear {
+            clear: both;
+        }
+
+        h4 {
+            font-size: 14pt;
+            margin: 0;
+        }
+
+        .ui-datepicker .ui-widget-header,
+        .ui-datepicker .ui-datepicker-header {
+            background: #738e96;
+        }
+
+        .ui-datepicker thead {
+            background: #627c83;
+        }
+
+        .ui-datepicker td .ui-state-hover {
+            background: #9ebaa0;
+        }
+
+        #content {
+            display: none;
+        }
+
+        #loader {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #loader #rot {
+            animation: loader 2s linear infinite;
+            border: 12px solid #0f0;
+            border-top-color: #090;
+            border-bottom-color: #090;
+            border-radius: 50%;
+            box-sizing: border-box;
+            display: inline-block;
+            height: 100px;
+            left: 50%;
+            margin: -75px 0 0 -50px;
+            padding: 0;
+            position: absolute;
+            top: 50%;
+            width: 100px;
+        }
+
+        #loader #lod {
+            color: #060;
+            font-size: 18pt;
+            font-weight: bold;
+            margin-top: 390px;
+            text-align: center;
+        }
+
+        @keyframes loader {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+    </header>
+
+    <main>
+        <div id="loader">
+            <div id="rot"></div>
+            <div id="lod">Loading...</div>
+        </div>
+        <div id="content" style="display: none;">
+
+            <div class="lefty">
+                <h4>Selected Date</h4>
+                <span id="now-dp"></span>
+                <br />
+            </div>
+
+            <div class="lefty">
+                <h4>Resultant Date</h4>
+                <span id="then-dp"></span>
+            </div>
+            <div class="clear"></div>
+            <br />
+
+            <b>Selected:</b>
+            <span id="now"></span>
+            <br />
+
+            <b>Add:</b>
+            <select id="add"></select>
+            <select id="item">
+                <option value="d">Days</option>
+                <option value="h">Hours</option>
+                <option value="m">Minutes</option>
+            </select>
+            <button id="go">Update</button>
+            <br />
+            <br />
+
+            <b>Resultant:</b>
+            <span id="then"></span>
+            <br />
+            <br />
+
+            <button id="transfer">Transfer "Resultant Date" to "Selected Date"</button>
+            <button id="reset">Reset Dates</button>
+
+        </div>
+    </main>
+
+    <footer>
+    </footer>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.14.1/jquery-ui.min.js"></script>
+    <script defer>
+        const nowDp = $(`#now-dp`),
+            thenDp = $(`#then-dp`),
+            now = $(`#now`),
+            go = $(`#go`),
+            adder = $(`#add`),
+            item = $(`#item`),
+            result = $(`#then`),
+            transfer = $(`#transfer`),
+            reset = $(`#reset`);
+        let html = ``;
+
+        const main = () => {
+            $(`#loader`).hide();
+            $(`#content`).show();
+
+            nowDp.datepicker({
+                changeMonth: true,
+                changeYear: true,
+                onSelect: (dateText, inst) => {
+                    now.html(nowDp.datepicker(`getDate`));
+                }
+            });
+            thenDp.datepicker({
+                changeMonth: true,
+                changeYear: true
+            });
+
+            now.html(new Date());
+
+            html = ``;
+            for (let i = 0; i < 2000; i++) {
+                html += `<option>${i + 1}</option>`;
+            }
+            adder.append(html);
+        };
+
+        go.on(`click`, () => {
+            const add = parseInt(adder.val(), 10);
+            let now = nowDp.datepicker(`getDate`),
+                then = now;
+            switch (item.val()) {
+                case `h`:
+                    then.setTime(now.getTime() + add * 3600000);
+                    break;
+                case `m`:
+                    then.setTime(now.getTime() + add * 60000);
+                    break;
+                default:
+                    then.setDate(now.getDate() + add);
+            }
+            thenDp.datepicker(`setDate`, then.toLocaleDateString());
+            result.html(then);
+        });
+
+        transfer.on(`click`, () => {
+            nowDp.datepicker(`setDate`, thenDp.datepicker(`getDate`));
+            now.html(thenDp.datepicker(`getDate`));
+        });
+
+        reset.on(`click`, () => {
+            const today = new Date();
+            nowDp.datepicker(`setDate`, today.toLocaleDateString());
+            now.html(today);
+            thenDp.datepicker(`setDate`, today.toLocaleDateString());
+            result.html(today);
+        });
+
+        setTimeout(() => {
+            $(document).ready(() => { main(); });
+        }, 100);
+    </script>
+</body>
+
+</html>

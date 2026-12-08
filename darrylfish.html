@@ -1,0 +1,214 @@
+<!DOCTYPE html
+    PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+    <title>DarrylFish</title>
+    <style type="text/css">
+        * {
+            color: #000;
+            cursor: none;
+            font-family: Sans-Serif;
+            font-size: 15px;
+        }
+
+        body {
+            background-color: #000;
+            cursor: none;
+            margin: 0px;
+        }
+
+        .msg {
+            background-color: #00f;
+            color: #fff;
+            font-family: Sans-Serif;
+            font-size: 24px;
+            padding: 48px;
+        }
+    </style>
+</head>
+
+<body onload="Main();">
+    <canvas id="Canvas"></canvas>
+    <div id="CantRun" class="msg" style="display: none;">
+        This application cannot run in this browser / version.
+        <br />
+        <br />
+        Google Chrome is recommended for best results.
+    </div>
+    <script type="text/javascript">
+
+        var Page, Canvas, Context, SizeX, SizeY, CenterX, CenterY, QuarterX, QuarterY;
+        var MouseX, MouseY, Bugs, Fishy, Beer;
+
+        function Rnd2(min, max) {
+            return ~ ~((max - min + 1) * Math.random() + min);
+        }
+
+        function Rnd(max) {
+            return Rnd2(0, max);
+        }
+
+        function RandomColor() {
+            return "#" + Rnd2(4, 15).toString(16) + Rnd2(4, 15).toString(16) + Rnd2(4, 15).toString(16);
+        }
+
+        function Sign(value) {
+            if (value) {
+                return (value > 0 ? 1 : -1);
+            }
+            return 0;
+        }
+
+        function Draw() {
+            var context = Context, sizeX = SizeX, sizeY = SizeY;
+            var mouseX = MouseX, mouseY = MouseY, rnd2 = Rnd2, sign = Sign;
+            var beer = Beer;
+            var fishy = Fishy, bugs = Bugs, bug, wobble, xSign, xs;
+            var fishyX = fishy[0].length, fishyY = fishy.length;
+            var fishyX2 = ~ ~(fishyX / 2), fishyY2 = ~ ~(fishyY / 2);
+            var scale, bx, by, i, m, n, x, y, z, fuzz = 20;
+            var bf, bx0, bx1, by0, by1;
+            var isFull;
+
+            context.save();
+            context.clearRect(0, 0, sizeX, sizeY);
+            context.drawImage(beer, mouseX - beer.width / 2, mouseY - beer.height / 2);
+            bx0 = mouseX - fuzz;
+            bx1 = mouseX + fuzz;
+            by0 = mouseY - fuzz;
+            by1 = mouseY + fuzz;
+
+            for (i = bugs.length; i--;) {
+                bug = bugs[i];
+                bx = bug.X;
+                by = bug.Y;
+                xSign = sign(mouseX - bug.X);
+                xs = (xSign < 0);
+                scale = bug.Scale;
+                isFull = bug.IsFull;
+
+                for (y = fishyY; y--;) {
+                    for (x = fishyX, m = x - 1; x--;) {
+                        z = fishy[y][(xs ? m - x : x)];
+                        if (z) {
+                            context.fillStyle = bug.Colors[z];
+                            context.fillRect(bx + (x - fishyX2) * scale, by + (y - fishyY2) * scale, scale, scale);
+                        }
+                    }
+                }
+
+                wobble = bug.Wobble;
+
+                bf = bug.Full;
+                if (!isFull) {
+                    if (bx >= bx0 && bx <= bx1 && by >= by0 && by <= by1) {
+                        isFull = true;
+                        scale <<= 1;
+                        bf = 0;
+                    }
+                } else if (bf++ > 200) {
+                    isFull = false;
+                    scale >>= 1;
+                    bf = 0;
+                }
+                bug.Scale = scale;
+                bug.IsFull = isFull;
+                bug.Full = bf;
+
+                bug.X += xSign + rnd2(-wobble, wobble);
+                bug.Y += sign(mouseY - bug.Y) + rnd2(-wobble, wobble);
+            }
+
+            context.restore();
+            setTimeout("Draw()", 0);
+        }
+
+        function MouseMove(e) {
+            var x, y;
+            if (e.layerX || e.layerX == 0) {
+                x = e.layerX;
+                y = e.layerY;
+            } else if (e.offsetX || e.offsetX == 0) {
+                x = e.offsetX;
+                y = e.offsetY;
+            }
+            MouseX = x;
+            MouseY = y;
+        }
+
+        function Resize() {
+            Canvas.width = window.innerWidth;
+            Canvas.height = window.innerHeight;
+            SizeX = Canvas.width;
+            SizeY = Canvas.height;
+            CenterX = Math.floor(Canvas.width / 2);
+            CenterY = Math.floor(Canvas.height / 2);
+            QuarterX = Math.floor(Canvas.width / 4);
+            QuarterY = Math.floor(Canvas.height / 4);
+            MouseX = CenterX;
+            MouseY = CenterY;
+
+            Page.backgroundColor = "#003";
+            Context.globalCompositeOperation = "source-over";
+            Context.globalAlpha = 1;
+            Context.font = "14px Sans-Serif";
+            Context.lineWidth = 2;
+            Context.lineCap = "butt";
+            Context.lineJoin = "miter";
+            Context.miterLimit = 50;
+            Context.strokeStyle = "#fff";
+            Context.fillStyle = "#fff";
+        }
+
+        function Bug() {
+            return {
+                X: Rnd(SizeX),
+                Y: Rnd(SizeY),
+                Colors: [null, RandomColor(), RandomColor()],
+                Scale: Rnd2(4, 12),
+                Wobble: Rnd2(6, 12),
+                IsFull: false,
+                Full: 0
+            };
+        }
+
+        function Main() {
+            try {
+                Canvas = document.getElementById("Canvas");
+                Context = Canvas.getContext("2d");
+            } catch (ex) {
+                document.getElementById("CantRun").style.display = "block";
+                return;
+            }
+
+            Page = document.body.style;
+            window.onresize = Resize;
+            document.onmousemove = MouseMove;
+            Resize();
+
+            Fishy = [
+                [0, 0, 0, 0, 1, 1, 1, 0, 0],
+                [0, 0, 0, 1, 1, 1, 1, 1, 0],
+                [1, 0, 1, 1, 1, 1, 1, 2, 1],
+                [0, 1, 1, 1, 1, 0, 1, 1, 1],
+                [1, 0, 1, 1, 1, 0, 0, 0, 0],
+                [0, 0, 0, 1, 1, 1, 1, 1, 0],
+                [0, 0, 0, 0, 1, 1, 1, 0, 0]
+            ];
+
+            Bugs = [];
+            for (var i = Rnd2(20, 40); i--;) {
+                Bugs[i] = new Bug();
+            }
+
+            Beer = new Image();
+            Beer.src = "beer.png";
+
+            Draw();
+        }
+
+    </script>
+</body>
+
+</html>

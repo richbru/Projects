@@ -1,0 +1,1835 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Terrain Mapper — RPG Map Generator</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;900&family=Cinzel+Decorative:wght@700&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --bg: #09080a;
+      --surface: #111014;
+      --surface2: #1a1820;
+      --border: #2e2a38;
+      --border2: #3d3850;
+      --gold: #c4902a;
+      --gold-lt: #e6b848;
+      --gold-dim: #6e5218;
+      --text: #cdb46a;
+      --text-dim: #7a6c48;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      height: 100%;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Cinzel', Georgia, serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 20px 32px;
+      min-height: 100vh;
+      overflow-x: auto;
+      background-image:
+        radial-gradient(ellipse 60% 40% at 15% 10%, rgba(74, 58, 138, .07) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 60% at 85% 90%, rgba(196, 144, 42, .05) 0%, transparent 70%);
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    header::before,
+    header::after {
+      content: '⬥ ─────────────── ⬥';
+      display: block;
+      font-size: .55rem;
+      letter-spacing: .3em;
+      color: var(--gold-dim);
+      line-height: 1.4;
+    }
+
+    h1 {
+      font-family: 'Cinzel Decorative', 'Cinzel', serif;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--gold-lt);
+      letter-spacing: .18em;
+      text-shadow: 0 0 60px rgba(230, 184, 72, .3), 0 2px 6px rgba(0, 0, 0, .9);
+      padding: 4px 0 2px;
+    }
+
+    header p {
+      font-size: .6rem;
+      color: var(--text-dim);
+      letter-spacing: .38em;
+      text-transform: uppercase;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-top: 1px solid rgba(196, 144, 42, .18);
+      padding: 10px 16px;
+      box-shadow: 0 4px 30px rgba(0, 0, 0, .6);
+      width: 100%;
+      max-width: 1660px;
+    }
+
+    .controls label {
+      font-size: .6rem;
+      letter-spacing: .22em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .controls input {
+      background: #060509;
+      border: 1px solid var(--gold-dim);
+      color: var(--gold-lt);
+      font-family: 'Cinzel', monospace;
+      font-size: .88rem;
+      padding: 5px 12px;
+      width: 170px;
+      letter-spacing: .18em;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+      text-transform: uppercase;
+    }
+
+    .controls input::placeholder {
+      color: var(--text-dim);
+      font-size: .7rem;
+      text-transform: none;
+      letter-spacing: .05em;
+    }
+
+    .controls input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 12px rgba(196, 144, 42, .18);
+    }
+
+    .sep {
+      width: 1px;
+      height: 22px;
+      background: var(--border2);
+      flex-shrink: 0;
+    }
+
+    button {
+      background: linear-gradient(180deg, var(--surface2) 0%, var(--surface) 100%);
+      border: 1px solid var(--border2);
+      color: var(--text);
+      font-family: 'Cinzel', serif;
+      font-size: .63rem;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      padding: 7px 13px;
+      cursor: pointer;
+      transition: all .14s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    button:hover {
+      border-color: var(--gold);
+      color: var(--gold-lt);
+      background: linear-gradient(180deg, #22203a 0%, #181628 100%);
+      box-shadow: 0 0 14px rgba(196, 144, 42, .12);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.primary {
+      background: linear-gradient(180deg, #2e2208 0%, #1e1604 100%);
+      border-color: var(--gold);
+      color: var(--gold-lt);
+    }
+
+    button.primary:hover {
+      background: linear-gradient(180deg, #3c2c0a 0%, #281e06 100%);
+      box-shadow: 0 0 20px rgba(196, 144, 42, .18);
+    }
+
+    button.export {
+      border-color: #2a5c3a;
+      color: #7ecb95;
+    }
+
+    button.export:hover {
+      border-color: #3aad62;
+      color: #a0e8b8;
+      box-shadow: 0 0 14px rgba(58, 173, 98, .12);
+    }
+
+    /* ── Main layout ── */
+    .main {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    /* ── Map frame ── */
+    .map-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .map-frame {
+      position: relative;
+      border: 2px solid var(--gold-dim);
+      outline: 1px solid var(--border);
+      outline-offset: 4px;
+      box-shadow: 0 0 0 5px var(--surface), 0 0 60px rgba(0, 0, 0, .9);
+      line-height: 0;
+      overflow: hidden;
+    }
+
+    .map-frame::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background:
+        linear-gradient(to right, rgba(0, 0, 0, .20) 0%, transparent 5%),
+        linear-gradient(to left, rgba(0, 0, 0, .20) 0%, transparent 5%),
+        linear-gradient(to bottom, rgba(0, 0, 0, .20) 0%, transparent 4%),
+        linear-gradient(to top, rgba(0, 0, 0, .20) 0%, transparent 4%);
+    }
+
+    .corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .corner svg {
+      display: block;
+    }
+
+    .corner.tl {
+      top: -1px;
+      left: -1px;
+    }
+
+    .corner.tr {
+      top: -1px;
+      right: -1px;
+      transform: scaleX(-1);
+    }
+
+    .corner.bl {
+      bottom: -1px;
+      left: -1px;
+      transform: scaleY(-1);
+    }
+
+    .corner.br {
+      bottom: -1px;
+      right: -1px;
+      transform: scale(-1);
+    }
+
+    canvas {
+      display: block;
+      cursor: crosshair;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Loading overlay */
+    #loadingOverlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 5, 9, .88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 10;
+    }
+
+    #loadingOverlay span {
+      font-size: .68rem;
+      letter-spacing: .35em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    #loadingMsg {
+      font-size: .58rem;
+      color: #4a4030;
+      letter-spacing: .15em;
+    }
+
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 2px solid var(--border2);
+      border-top-color: var(--gold-dim);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 222px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 1px solid var(--border2);
+      padding: 12px 14px;
+      box-shadow: 0 3px 24px rgba(0, 0, 0, .5);
+    }
+
+    .panel-title {
+      font-size: .57rem;
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 7px;
+      margin-bottom: 10px;
+    }
+
+    #terrainName {
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: var(--gold-lt);
+      text-align: center;
+      letter-spacing: .06em;
+      text-shadow: 0 0 20px rgba(196, 144, 42, .25);
+    }
+
+    #terrainSub {
+      font-size: .59rem;
+      color: var(--text-dim);
+      text-align: center;
+      letter-spacing: .16em;
+      margin-top: 4px;
+      line-height: 1.6;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 2.5px 0;
+      font-size: .62rem;
+      color: var(--text-dim);
+      letter-spacing: .04em;
+    }
+
+    .legend-swatch {
+      width: 11px;
+      height: 11px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, .08);
+    }
+
+    .legend-pct {
+      margin-left: auto;
+      color: #4a4030;
+      font-size: .58rem;
+      font-weight: 600;
+    }
+
+    #tileInfo {
+      font-size: .63rem;
+      color: var(--text-dim);
+      line-height: 1.9;
+      min-height: 72px;
+    }
+
+    #tileInfo .t-name {
+      color: var(--gold-lt);
+      font-size: .72rem;
+      display: block;
+      margin-bottom: 3px;
+      letter-spacing: .08em;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: .62rem;
+      padding: 2.5px 0;
+      border-bottom: 1px solid rgba(46, 42, 56, .4);
+    }
+
+    .stat-row:last-child {
+      border-bottom: none;
+    }
+
+    .stat-key {
+      color: var(--text-dim);
+    }
+
+    .stat-val {
+      color: var(--gold-dim);
+      font-weight: 600;
+      letter-spacing: .05em;
+    }
+
+    /* ── Tooltip ── */
+    #tooltip {
+      position: fixed;
+      background: rgba(7, 6, 10, .96);
+      border: 1px solid var(--gold-dim);
+      color: var(--text-dim);
+      font-size: .62rem;
+      padding: 8px 12px;
+      pointer-events: none;
+      display: none;
+      z-index: 200;
+      letter-spacing: .06em;
+      line-height: 1.9;
+      box-shadow: 0 6px 30px rgba(0, 0, 0, .8);
+      min-width: 140px;
+    }
+
+    #tooltip strong {
+      color: var(--gold-lt);
+      font-size: .72rem;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border2);
+      border-radius: 3px;
+    }
+
+    .loc-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(46, 42, 56, .35);
+      cursor: default;
+    }
+
+    .loc-item:last-child {
+      border-bottom: none;
+    }
+
+    .loc-icon {
+      font-size: .9rem;
+      flex-shrink: 0;
+      width: 16px;
+      text-align: center;
+    }
+
+    .loc-name {
+      font-size: .6rem;
+      color: var(--text-dim);
+      letter-spacing: .03em;
+      flex: 1;
+    }
+
+    .loc-type {
+      font-size: .55rem;
+      color: #4a4030;
+      letter-spacing: .04em;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>&#9876; Terrain Mapper</h1>
+    <p>Procedural RPG Map Generator</p>
+  </header>
+
+  <div class="controls">
+    <label>Map Key</label>
+    <input id="seedInput" type="text" placeholder="Enter key or leave blank" spellcheck="false" maxlength="24"
+      autocomplete="off">
+    <button class="primary" id="generateBtn">Generate Map</button>
+    <button id="randomBtn">&#9860; Random</button>
+    <button id="copyBtn">&#10064; Copy Key</button>
+    <div class="sep"></div>
+    <button class="export" id="exportBtn">&#8659; Export PNG</button>
+  </div>
+
+  <div class="main">
+    <div class="map-wrap">
+      <div class="map-frame" id="mapFrame">
+        <div class="corner tl"><svg width="18" height="18" viewBox="0 0 18 18">
+            <path d="M2 16V2h14" stroke="#6e5218" stroke-width="1.5" fill="none" />
+            <path d="M2 2L5 5M2 2L2 6M2 2L6 2" stroke="#c4902a" stroke-width="1" fill="none" />
+          </svg></div>
+        <div class="corner tr"><svg width="18" height="18" viewBox="0 0 18 18">
+            <path d="M2 16V2h14" stroke="#6e5218" stroke-width="1.5" fill="none" />
+            <path d="M2 2L5 5M2 2L2 6M2 2L6 2" stroke="#c4902a" stroke-width="1" fill="none" />
+          </svg></div>
+        <div class="corner bl"><svg width="18" height="18" viewBox="0 0 18 18">
+            <path d="M2 16V2h14" stroke="#6e5218" stroke-width="1.5" fill="none" />
+            <path d="M2 2L5 5M2 2L2 6M2 2L6 2" stroke="#c4902a" stroke-width="1" fill="none" />
+          </svg></div>
+        <div class="corner br"><svg width="18" height="18" viewBox="0 0 18 18">
+            <path d="M2 16V2h14" stroke="#6e5218" stroke-width="1.5" fill="none" />
+            <path d="M2 2L5 5M2 2L2 6M2 2L6 2" stroke="#c4902a" stroke-width="1" fill="none" />
+          </svg></div>
+        <canvas id="mapCanvas"></canvas>
+        <div id="loadingOverlay">
+          <div class="spinner"></div>
+          <span>Forging Terrain&hellip;</span>
+          <div id="loadingMsg"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="panel">
+        <div class="panel-title">Terrain</div>
+        <div id="terrainName">&#8212;</div>
+        <div id="terrainSub">&#8212;</div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Terrain Legend</div>
+        <div id="legendList"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Tile Inspector</div>
+        <div id="tileInfo">Hover over the map to inspect terrain.</div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Map Statistics</div>
+        <div id="mapStats"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Locations</div>
+        <div id="locationList"></div>
+      </div>
+    </div>
+  </div>
+  <div id="tooltip"></div>
+
+  <script>
+    'use strict';
+
+    /* ===================================================================
+       SeededRNG  —  Mulberry32 PRNG, keyed by string via FNV-1a hash.
+       All outputs downstream of a key are fully deterministic.
+       =================================================================== */
+    class SeededRNG {
+      constructor(seed) {
+        this._state = (typeof seed === 'string')
+          ? SeededRNG._fnv1a(seed)
+          : ((seed >>> 0) || 1);
+      }
+
+      static _fnv1a(str) {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < str.length; i++)
+          h = Math.imul(h ^ str.charCodeAt(i), 16777619) >>> 0;
+        return h || 1;
+      }
+
+      /** Float in [0, 1). */
+      next() {
+        let t = (this._state += 0x6D2B79F5) >>> 0;
+        t = Math.imul(t ^ (t >>> 15), t | 1) >>> 0;
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 0x100000000;
+      }
+
+      range(lo, hi) { return lo + this.next() * (hi - lo); }
+      int(lo, hi) { return lo + (this.next() * (hi - lo + 1) | 0); }
+
+      /** Independent child RNG derived from current state + a tag string. */
+      fork(tag) { return new SeededRNG(this._state + '::' + tag); }
+
+      static randomKey() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let k = '';
+        for (let i = 0; i < 8; i++) k += chars[Math.floor(Math.random() * chars.length)];
+        return k;
+      }
+    }
+
+    /* ===================================================================
+       ValueNoise  —  Seeded lattice value noise with smoothstep blending.
+       Uses Math.floor() (never bitwise |0) so negative coords are safe.
+       sample() → [0, 1].  fbm() stacks octaves for fractal detail.
+       =================================================================== */
+    class ValueNoise {
+      constructor(rng) {
+        const p = new Uint8Array(256);
+        for (let i = 0; i < 256; i++) p[i] = i;
+        for (let i = 255; i > 0; i--) {
+          const j = (rng.next() * (i + 1)) | 0;
+          const tmp = p[i]; p[i] = p[j]; p[j] = tmp;
+        }
+        this._p = new Uint8Array(512);
+        for (let i = 0; i < 512; i++) this._p[i] = p[i & 255];
+      }
+
+      _smooth(t) { return t * t * (3 - 2 * t); }
+
+      sample(x, y) {
+        const xi = Math.floor(x) & 255;
+        const yi = Math.floor(y) & 255;
+        const xf = x - Math.floor(x);
+        const yf = y - Math.floor(y);
+        const u = this._smooth(xf);
+        const v = this._smooth(yf);
+        const p = this._p;
+        const aa = p[p[xi] + yi];
+        const ba = p[p[xi + 1] + yi];
+        const ab = p[p[xi] + yi + 1];
+        const bb = p[p[xi + 1] + yi + 1];
+        return (aa + (ba - aa) * u + (ab - aa) * v + (aa - ba - ab + bb) * u * v) / 255.0;
+      }
+
+      fbm(x, y, octaves, persistence, lacunarity) {
+        octaves = octaves || 6;
+        persistence = persistence || 0.5;
+        lacunarity = lacunarity || 2.0;
+        let val = 0, amp = 0.5, freq = 1, total = 0;
+        for (let i = 0; i < octaves; i++) {
+          val += this.sample(x * freq, y * freq) * amp;
+          total += amp;
+          amp *= persistence;
+          freq *= lacunarity;
+        }
+        return val / total;
+      }
+    }
+
+    /* ===================================================================
+       Terrain  —  Frozen biome registry.
+       Each entry carries id, display label, base RGB, and group tag.
+       =================================================================== */
+    const Terrain = Object.freeze({
+      DEEP_WATER: { id: 0, label: 'Deep Water', r: 14, g: 40, b: 100, group: 'water' },
+      SHALLOW_WATER: { id: 1, label: 'Shallow Water', r: 36, g: 95, b: 165, group: 'water' },
+      REEF: { id: 2, label: 'Coral Reef', r: 20, g: 138, b: 148, group: 'water' },
+      BEACH: { id: 3, label: 'Beach', r: 212, g: 193, b: 128, group: 'coast' },
+      GRASSLAND: { id: 4, label: 'Grassland', r: 80, g: 145, b: 50, group: 'land' },
+      SAVANNA: { id: 5, label: 'Savanna', r: 165, g: 163, b: 52, group: 'land' },
+      DESERT: { id: 6, label: 'Desert', r: 214, g: 162, b: 55, group: 'land' },
+      BADLANDS: { id: 7, label: 'Badlands', r: 170, g: 96, b: 40, group: 'land' },
+      FOREST: { id: 8, label: 'Forest', r: 32, g: 92, b: 32, group: 'forest' },
+      DENSE_FOREST: { id: 9, label: 'Dense Forest', r: 17, g: 60, b: 19, group: 'forest' },
+      SWAMP: { id: 10, label: 'Swamp', r: 46, g: 76, b: 48, group: 'swamp' },
+      HIGHLAND: { id: 11, label: 'Highland', r: 110, g: 116, b: 83, group: 'upland' },
+      ROCKY_HILLS: { id: 12, label: 'Rocky Hills', r: 134, g: 116, b: 90, group: 'upland' },
+      MOUNTAINS: { id: 13, label: 'Mountains', r: 104, g: 88, b: 70, group: 'mountain' },
+      HIGH_MOUNTAINS: { id: 14, label: 'High Mountains', r: 128, g: 113, b: 94, group: 'mountain' },
+      SNOW_PEAKS: { id: 15, label: 'Snow Peaks', r: 228, g: 234, b: 252, group: 'snow' },
+      TUNDRA: { id: 16, label: 'Tundra', r: 156, g: 168, b: 156, group: 'land' },
+      VOLCANIC: { id: 17, label: 'Volcanic', r: 90, g: 17, b: 9, group: 'mountain' },
+    });
+    const TERRAIN_LIST = Object.values(Terrain);
+
+    /* ===================================================================
+       TerrainClassifier  —  (elevation, moisture, temperature) → biome.
+       All inputs are normalised [0, 1].
+       =================================================================== */
+    class TerrainClassifier {
+      static classify(e, m, t) {
+        if (e < 0.30) return Terrain.DEEP_WATER;
+        if (e < 0.40) return Terrain.SHALLOW_WATER;
+        if (e < 0.44) return (m > 0.62) ? Terrain.REEF : Terrain.BEACH;
+
+        if (t < 0.20) {
+          if (e > 0.84) return Terrain.SNOW_PEAKS;
+          if (e > 0.68) return Terrain.HIGH_MOUNTAINS;
+          if (e > 0.54) return Terrain.MOUNTAINS;
+          return Terrain.TUNDRA;
+        }
+
+        if (e > 0.90) return (t > 0.68 && m < 0.24) ? Terrain.VOLCANIC : Terrain.SNOW_PEAKS;
+        if (e > 0.80) return Terrain.HIGH_MOUNTAINS;
+        if (e > 0.68) return (m < 0.44) ? Terrain.MOUNTAINS : Terrain.ROCKY_HILLS;
+        if (e > 0.56) return (m < 0.34) ? Terrain.ROCKY_HILLS
+          : (m < 0.64) ? Terrain.HIGHLAND
+            : Terrain.DENSE_FOREST;
+
+        if (m < 0.20) return (t > 0.54) ? Terrain.BADLANDS : Terrain.DESERT;
+        if (m < 0.38) return (t > 0.50) ? Terrain.DESERT : Terrain.SAVANNA;
+        if (m < 0.56) return Terrain.GRASSLAND;
+        if (m < 0.76) return Terrain.FOREST;
+        return Terrain.SWAMP;
+      }
+    }
+
+    /* ===================================================================
+       RiverGenerator  —  Traces rivers from mountain sources to the sea.
+    
+       Algorithm:
+         1. Collect high-elevation land tiles as candidate river sources.
+         2. Shuffle candidates with the seeded RNG; enforce a minimum
+            source-to-source distance to spread rivers across the map.
+         3. For each accepted source, perform a greedy steepest-descent walk:
+              - Prefer the 4 cardinal neighbours (cleaner paths).
+              - Fall back to diagonals only when no cardinal downhill exists.
+              - Stop on reaching a water tile or the map edge.
+              - A visited-set prevents loops in flat terrain.
+         4. Discard paths shorter than MIN_LENGTH (likely stubs in flat land).
+    
+       Returns an Array of paths, each path being an Array of {x, y} objects.
+       River paths are used only for rendering; tile data is unchanged.
+       =================================================================== */
+    class RiverGenerator {
+      static MIN_LENGTH = 28;   // doubled — shorter rivers are discarded
+      static MAX_STEPS = 1000; // doubled to allow longer traces
+      static MIN_SRC_DIST = 16;   // minimum pixel-distance between two sources
+      static ELEV_THRESHOLD = 0.60; // minimum elevation to qualify as a source
+
+      /**
+       * @param {GameMap}   map
+       * @param {SeededRNG} rng
+       * @returns {Array<Array<{x:number,y:number}>>}
+       */
+      static generate(map, rng) {
+        const r = rng.fork('RIVERS');
+
+        // Collect candidates: high-elevation land tiles away from the map border
+        const candidates = [];
+        const border = 4;
+        for (let y = border; y < map.height - border; y++) {
+          for (let x = border; x < map.width - border; x++) {
+            const tile = map.tiles[y][x];
+            if (tile.elevation >= this.ELEV_THRESHOLD && tile.terrain.group !== 'water') {
+              candidates.push({ x, y });
+            }
+          }
+        }
+        if (candidates.length === 0) return [];
+
+        // Partial Fisher-Yates shuffle so source selection is seeded
+        for (let i = candidates.length - 1; i > 0; i--) {
+          const j = (r.next() * (i + 1)) | 0;
+          const tmp = candidates[i]; candidates[i] = candidates[j]; candidates[j] = tmp;
+        }
+
+        const numRivers = r.int(12, 26);
+        const rivers = [];
+        const usedSources = []; // accepted source coords for distance checks
+
+        for (let ci = 0; ci < candidates.length && rivers.length < numRivers; ci++) {
+          const { x, y } = candidates[ci];
+
+          // Reject sources that are too close to an already-accepted one
+          let tooClose = false;
+          for (const s of usedSources) {
+            const dx = x - s.x, dy = y - s.y;
+            if (dx * dx + dy * dy < this.MIN_SRC_DIST * this.MIN_SRC_DIST) {
+              tooClose = true; break;
+            }
+          }
+          if (tooClose) continue;
+
+          const path = this._trace(map, x, y);
+          if (path.length >= this.MIN_LENGTH) {
+            rivers.push(path);
+            usedSources.push({ x, y });
+          }
+        }
+
+        return rivers;
+      }
+
+      /**
+       * Greedy steepest-descent trace from (sx, sy).
+       * @returns {Array<{x:number,y:number}>}
+       */
+      static _trace(map, sx, sy) {
+        const path = [{ x: sx, y: sy }];
+        const visited = new Set([sx + ',' + sy]);
+        let x = sx, y = sy;
+
+        // Cardinal directions first — prefer straight/clean paths
+        const DIRS4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        // Diagonal fallback for when cardinal directions are all uphill/visited
+        const DIRS8 = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+        for (let step = 0; step < this.MAX_STEPS; step++) {
+          const cur = map.tileAt(x, y);
+          if (!cur || cur.terrain.group === 'water') break;
+
+          let bestX = -1, bestY = -1, bestE = cur.elevation;
+
+          // Try cardinal directions first
+          for (const [dx, dy] of DIRS4) {
+            const nx = x + dx, ny = y + dy;
+            if (visited.has(nx + ',' + ny)) continue;
+            const n = map.tileAt(nx, ny);
+            if (!n) continue;
+            if (n.elevation < bestE) { bestE = n.elevation; bestX = nx; bestY = ny; }
+          }
+
+          // If no cardinal downhill found, try diagonals
+          if (bestX === -1) {
+            for (const [dx, dy] of DIRS8) {
+              const nx = x + dx, ny = y + dy;
+              if (visited.has(nx + ',' + ny)) continue;
+              const n = map.tileAt(nx, ny);
+              if (!n) continue;
+              if (n.elevation < bestE) { bestE = n.elevation; bestX = nx; bestY = ny; }
+            }
+          }
+
+          // Truly trapped (local minimum) — stop here
+          if (bestX === -1) break;
+
+          x = bestX; y = bestY;
+          visited.add(x + ',' + y);
+          path.push({ x, y });
+        }
+
+        return path;
+      }
+    }
+
+
+    /* ===================================================================
+       LocationType  —  Registry of all placeable location kinds.
+       =================================================================== */
+    const LocationType = Object.freeze({
+      CITY: { id: 0, icon: '\u2691', color: '#e8c84a', label: 'City', terrain: new Set(['land', 'coast']), minDist: 18 },
+      TOWN: { id: 1, icon: '\u2302', color: '#d4a84b', label: 'Town', terrain: new Set(['land', 'coast', 'upland']), minDist: 12 },
+      PORT: { id: 2, icon: '\u2693', color: '#4a9cd4', label: 'Port', terrain: new Set(['coast']), minDist: 14 },
+      CASTLE: { id: 3, icon: '\u265c', color: '#c8c8c8', label: 'Castle', terrain: new Set(['land', 'upland', 'coast']), minDist: 16 },
+      DUNGEON: { id: 4, icon: '\u2620', color: '#7a3a8a', label: 'Dungeon', terrain: new Set(['mountain', 'upland', 'snow']), minDist: 10 },
+      RUINS: { id: 5, icon: '\u2666', color: '#a07840', label: 'Ancient Ruins', terrain: new Set(['land', 'upland']), minDist: 10 },
+      TEMPLE: { id: 6, icon: '\u2726', color: '#e8e8d0', label: 'Temple', terrain: new Set(['land', 'upland', 'mountain']), minDist: 14 },
+      CAVE: { id: 7, icon: '\u25c9', color: '#685848', label: 'Cave', terrain: new Set(['mountain', 'upland', 'snow']), minDist: 8 },
+      CAMP: { id: 8, icon: '\u25b3', color: '#88a848', label: 'Outpost', terrain: new Set(['land', 'forest', 'swamp']), minDist: 10 },
+      TOWER: { id: 9, icon: '\u25b2', color: '#a8c8e8', label: 'Watch Tower', terrain: new Set(['upland', 'mountain', 'land']), minDist: 12 },
+    });
+    const LOCATION_TYPE_LIST = Object.values(LocationType);
+
+    /* ===================================================================
+       LocationNamer  —  Seeded fantasy name generator per location type.
+       =================================================================== */
+    class LocationNamer {
+      static _pools = {
+        city: { pre: ['Iron', 'Silver', 'Gold', 'High', 'Old', 'New', 'Great', 'Storm', 'Dawn', 'Ember'], suf: ['keep', 'haven', 'ford', 'wick', 'burg', 'hold', 'gate', 'spire', 'march', 'vale'] },
+        town: { pre: ['Mill', 'Brook', 'Stone', 'Green', 'Ash', 'Thorn', 'Frost', 'Oak', 'River', 'Willow'], suf: ['ton', 'field', 'ham', 'stead', 'bridge', 'hollow', 'crossing', 'grove', 'wood', 'moor'] },
+        port: { pre: ['Sea', 'Salt', 'Wave', 'Wind', 'Tide', 'Anchor', 'Gull', 'Mist', 'Foam', 'Reef'], suf: ['harbor', 'cove', 'port', 'bay', 'dock', 'haven', 'shore', 'inlet', 'reach', 'wharf'] },
+        castle: { pre: ['Black', 'Iron', 'Storm', 'Dread', 'Grim', 'Dark', 'Stone', 'Blood', 'Wolf', 'Crow'], suf: ['keep', 'hold', 'gate', 'wall', 'tor', 'spire', 'bastion', 'rampart', 'citadel', 'motte'] },
+        dungeon: { pre: ['Shadow', 'Bone', 'Dread', 'Void', 'Grave', 'Tomb', 'Fell', 'Wraith', 'Crypt', 'Cursed'], suf: ['depths', 'pit', 'abyss', 'maw', 'hollow', 'catacombs', 'warrens', 'chasm', 'sink', 'dark'] },
+        ruins: { pre: ['Lost', 'Fallen', 'Broken', 'Forgotten', 'Ancient', 'Sunken', 'Buried', 'Shattered', 'Crumbled', 'Forsaken'], suf: ['city', 'citadel', 'temple', 'keep', 'hold', 'throne', 'sanctum', 'vault', 'archive', 'spire'] },
+        temple: { pre: ['High', 'Sacred', 'Eternal', 'Amber', 'Crystal', 'Jade', 'Ivory', 'Gilded', 'Veiled', 'Sunken'], suf: ['shrine', 'sanctum', 'altar', 'oracle', 'vault', 'reliquary', 'cloister', 'seminary', 'fane', 'cenotaph'] },
+        cave: { pre: ['Deep', 'Hollow', 'Dark', 'Echoing', 'Winding', 'Crystal', 'Dripping', 'Sunless', 'Damp', 'Forgotten'], suf: ['grotto', 'cavern', 'burrow', 'delve', 'shaft', 'warren', 'rift', 'passage', 'tunnel', 'lair'] },
+        camp: { pre: ['Far', 'Last', 'Lone', 'Iron', 'Broken', 'Rough', 'Dusty', 'Hardy', 'Bleak', 'Wind'], suf: ['post', 'camp', 'outpost', 'station', 'watch', 'garrison', 'redoubt', 'bivouac', 'waystation', 'stockade'] },
+        tower: { pre: ['High', 'Storm', 'Cold', 'Lone', 'Grey', 'Cracked', 'Tall', 'Leaning', 'Broken', 'Amber'], suf: ['tower', 'spire', 'turret', 'beacon', 'watchtower', 'column', 'pillar', 'obelisk', 'steeple', 'pinnacle'] },
+      };
+      static _poolFor(type) {
+        const map = {
+          0: 'city', 1: 'town', 2: 'port', 3: 'castle', 4: 'dungeon',
+          5: 'ruins', 6: 'temple', 7: 'cave', 8: 'camp', 9: 'tower',
+        };
+        return this._pools[map[type.id]] || this._pools.town;
+      }
+      static generate(type, rng) {
+        const pool = this._poolFor(type);
+        const pre = pool.pre[rng.int(0, pool.pre.length - 1)];
+        const suf = pool.suf[rng.int(0, pool.suf.length - 1)];
+        return rng.next() > 0.35 ? pre + ' ' + suf : pre + suf;
+      }
+    }
+
+    /* ===================================================================
+       LocationGenerator  —  Places named locations onto valid terrain tiles.
+       =================================================================== */
+    class LocationGenerator {
+      static _targets = { 0: 3, 1: 8, 2: 5, 3: 4, 4: 5, 5: 6, 6: 4, 7: 5, 8: 6, 9: 5 };
+
+      static generate(map, rng) {
+        const r = rng.fork('LOCS');
+        const locations = [];
+        for (const type of LOCATION_TYPE_LIST) {
+          const target = this._targets[type.id];
+          const placed = [];
+          const candidates = this._collectCandidates(map, type);
+          for (let i = candidates.length - 1; i > 0; i--) {
+            const j = (r.next() * (i + 1)) | 0;
+            const tmp = candidates[i]; candidates[i] = candidates[j]; candidates[j] = tmp;
+          }
+          for (let ci = 0; ci < candidates.length && placed.length < target; ci++) {
+            const { x, y } = candidates[ci];
+            if (this._tooClose(x, y, placed, type.minDist)) continue;
+            if (this._tooClose(x, y, locations, 5)) continue;
+            const name = LocationNamer.generate(type, r.fork(type.id + ',' + x + ',' + y));
+            placed.push({ x, y });
+            locations.push({ type, name, x, y });
+          }
+        }
+        return locations;
+      }
+
+      static _collectCandidates(map, type) {
+        const border = 5;
+        const out = [];
+        for (let y = border; y < map.height - border; y++) {
+          for (let x = border; x < map.width - border; x++) {
+            const tile = map.tiles[y][x];
+            if (!type.terrain.has(tile.terrain.group)) continue;
+            if (type === LocationType.PORT && !this._adjacentToWater(map, x, y)) continue;
+            if ((type === LocationType.CITY || type === LocationType.TOWN) &&
+              (tile.elevation < 0.44 || tile.elevation > 0.65)) continue;
+            out.push({ x, y });
+          }
+        }
+        return out;
+      }
+
+      static _adjacentToWater(map, x, y) {
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          const n = map.tileAt(x + dx, y + dy);
+          if (n && n.terrain.group === 'water') return true;
+        }
+        return false;
+      }
+
+      static _tooClose(x, y, list, minDist) {
+        for (const p of list) {
+          const dx = x - p.x, dy = y - p.y;
+          if (dx * dx + dy * dy < minDist * minDist) return true;
+        }
+        return false;
+      }
+    }
+
+    /* ===================================================================
+       GameMap  —  Immutable world data: tile grid, rivers, statistics.
+       =================================================================== */
+    class GameMap {
+      /**
+       * @param {string}                          key
+       * @param {Array<Array<Object>>}            tiles   [y][x]
+       * @param {number}                          width
+       * @param {number}                          height
+       * @param {Array<Array<{x:number,y:number}>>} rivers
+       */
+      constructor(key, tiles, width, height, rivers, locations) {
+        this.key = key;
+        this.tiles = tiles;
+        this.width = width;
+        this.height = height;
+        this.rivers = rivers || [];
+        this.locations = locations || [];
+        this.stats = this._computeStats();
+      }
+
+      tileAt(x, y) {
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) return null;
+        return this.tiles[y][x];
+      }
+
+      _computeStats() {
+        const counts = {};
+        let land = 0, water = 0;
+        for (let y = 0; y < this.height; y++) {
+          for (let x = 0; x < this.width; x++) {
+            const t = this.tiles[y][x].terrain;
+            counts[t.id] = (counts[t.id] || 0) + 1;
+            (t.group === 'water') ? water++ : land++;
+          }
+        }
+        let dominant = null, domCount = 0;
+        for (const t of TERRAIN_LIST) {
+          if (t.group === 'water') continue;
+          if ((counts[t.id] || 0) > domCount) { domCount = counts[t.id]; dominant = t; }
+        }
+        const total = this.width * this.height;
+        const totalRiverTiles = this.rivers.reduce((s, r) => s + r.length, 0);
+        return {
+          counts, total,
+          landPct: Math.round(land / total * 100),
+          waterPct: Math.round(water / total * 100),
+          dominant,
+          riverCount: this.rivers.length,
+          totalRiverTiles,
+          locationCount: this.locations.length,
+        };
+      }
+    }
+
+    /* ===================================================================
+       LandCleaner  —  Removes small land masses after terrain classification.
+    
+       Algorithm:
+         1. BFS flood-fill over every non-water tile to label all contiguous
+            land components.  Uses a flat Uint32Array for the visited/label
+            bitmap so the fill is fast even on a 350x270 grid.
+         2. For each component compute its axis-aligned bounding box.
+         3. Any component whose bounding box is strictly smaller than
+            MIN_W x MIN_H tiles (20x20) is replaced.
+         4. Replacement: tiles adjacent to water become REEF (looks natural
+            as near-coast specks); all others become SHALLOW_WATER.
+       =================================================================== */
+    class LandCleaner {
+      static MIN_W = 20;
+      static MIN_H = 20;
+
+      static clean(tiles, W, H) {
+        const label = new Uint32Array(W * H);
+        let nextLabel = 1;
+        const queue = new Int32Array(W * H * 2);
+        const DX = [-1, 1, 0, 0];
+        const DY = [0, 0, -1, 1];
+        const components = [];
+
+        // Step 1: BFS label all contiguous non-water components
+        for (let sy = 0; sy < H; sy++) {
+          for (let sx = 0; sx < W; sx++) {
+            if (label[sy * W + sx] !== 0) continue;
+            if (tiles[sy][sx].terrain.group === 'water') continue;
+
+            const lbl = nextLabel++;
+            const comp = { minX: sx, maxX: sx, minY: sy, maxY: sy, members: [] };
+            components.push(comp);
+
+            let head = 0, tail = 0;
+            queue[tail++] = sx; queue[tail++] = sy;
+            label[sy * W + sx] = lbl;
+
+            while (head < tail) {
+              const x = queue[head++];
+              const y = queue[head++];
+              comp.members.push(y * W + x);
+              if (x < comp.minX) comp.minX = x;
+              if (x > comp.maxX) comp.maxX = x;
+              if (y < comp.minY) comp.minY = y;
+              if (y > comp.maxY) comp.maxY = y;
+
+              for (let d = 0; d < 4; d++) {
+                const nx = x + DX[d], ny = y + DY[d];
+                if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+                if (label[ny * W + nx] !== 0) continue;
+                if (tiles[ny][nx].terrain.group === 'water') continue;
+                label[ny * W + nx] = lbl;
+                queue[tail++] = nx; queue[tail++] = ny;
+              }
+            }
+          }
+        }
+
+        // Steps 2-4: discard components with bbox < MIN_W x MIN_H
+        for (const comp of components) {
+          if ((comp.maxX - comp.minX + 1) >= LandCleaner.MIN_W &&
+            (comp.maxY - comp.minY + 1) >= LandCleaner.MIN_H) continue;
+
+          for (const idx of comp.members) {
+            const tx = idx % W;
+            const ty = (idx / W) | 0;
+            let nearWater = false;
+            for (let d = 0; d < 4; d++) {
+              const nx = tx + DX[d], ny = ty + DY[d];
+              if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+              if (tiles[ny][nx].terrain.group === 'water') { nearWater = true; break; }
+            }
+            const tile = tiles[ty][tx];
+            tile.terrain = nearWater ? Terrain.REEF : Terrain.SHALLOW_WATER;
+            tile.elevation = 0.20;
+          }
+        }
+      }
+    }
+
+    /* ===================================================================
+       MapGenerator  —  Orchestrates full procedural world generation.
+    
+       Key → SeededRNG
+           ├─ fork('ELEV')   → ValueNoise for elevation
+           ├─ fork('MOIST')  → ValueNoise for moisture
+           ├─ fork('TEMP')   → ValueNoise for temperature
+           └─ offsets, scales, island squish parameters (all seeded)
+    
+       A second top-level SeededRNG, seeded with key+'_R', is used
+       exclusively for river generation so neither influences the other.
+    
+       Map dimensions: 280 × 216 tiles × 5 px/tile = 1400 × 1080 px canvas.
+       This is 4× the tile count of the previous 140 × 108 map.
+       =================================================================== */
+    class MapGenerator {
+      static WIDTH = 350;
+      static HEIGHT = 270;
+
+      constructor(options) {
+        options = options || {};
+        const key = options.key || null;
+        const width = options.width || MapGenerator.WIDTH;
+        const height = options.height || MapGenerator.HEIGHT;
+        this._key = (key && key.trim().toUpperCase()) || SeededRNG.randomKey();
+        this._width = width;
+        this._height = height;
+      }
+
+      get key() { return this._key; }
+
+      generate() {
+        const rng = new SeededRNG(this._key);
+
+        const elevNoise = new ValueNoise(rng.fork('ELEV'));
+        const elevNoise2 = new ValueNoise(rng.fork('ELEV2'));  // second layer for ridges/detail
+        const moistNoise = new ValueNoise(rng.fork('MOIST'));
+        const tempNoise = new ValueNoise(rng.fork('TEMP'));
+        const warpNoiseX = new ValueNoise(rng.fork('WARPX')); // domain-warp X displacement
+        const warpNoiseY = new ValueNoise(rng.fork('WARPY')); // domain-warp Y displacement
+
+        // Always-positive offsets — uniquely shifts the noise window per key
+        const ox = rng.range(50, 900);
+        const oy = rng.range(50, 900);
+
+        const scaleE = rng.range(0.022, 0.036);
+        const scaleE2 = rng.range(0.045, 0.075); // finer detail layer
+        const scaleM = rng.range(0.016, 0.026);
+        const scaleT = rng.range(0.008, 0.016);
+
+        // Domain-warp parameters: control how jagged the coastline becomes
+        const warpScale = rng.range(0.028, 0.055);
+        const warpStrength = rng.range(0.30, 0.62);
+
+        // How much of the map the landmass fills (smaller = more ocean ring)
+        const islandSize = rng.range(0.52, 0.82);
+
+        // Random rotation tilts the whole island for more variety per key
+        const angle = rng.range(0, Math.PI * 2);
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+
+        // Aspect ratio stretches the un-rotated ellipse before warping
+        const aspect = rng.range(0.55, 1.80);
+
+        const W = this._width;
+        const H = this._height;
+        const rawElev = new Float32Array(W * H);
+        let minE = Infinity, maxE = -Infinity;
+
+        // Pass 1: elevation = layered FBM * domain-warped island mask * border fade
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            // Primary large-scale elevation noise
+            const fbm1 = elevNoise.fbm((x + ox) * scaleE, (y + oy) * scaleE, 7, 0.55, 2.0);
+            // Secondary fine-detail noise: adds ridges and valleys internally
+            const fbm2 = elevNoise2.fbm((x + ox) * scaleE2, (y + oy) * scaleE2, 4, 0.50, 2.2);
+            const fbm = fbm1 * 0.72 + (fbm2 - 0.5) * 0.28;
+
+            // Domain warp: two noise fields displace the point used for the
+            // radial distance check, making the coastline organically irregular
+            // with bays, peninsulas, and occasional detached islets.
+            const wx = (warpNoiseX.fbm((x + ox) * warpScale, (y + oy) * warpScale, 4, 0.50, 2.0) - 0.5) * 2.0;
+            const wy = (warpNoiseY.fbm((x + ox) * warpScale, (y + oy) * warpScale + 3.7, 4, 0.50, 2.0) - 0.5) * 2.0;
+
+            // Normalised [-1,1] position, rotated then aspect-scaled
+            const px = (x / (W - 1) - 0.5) * 2.0;
+            const py = (y / (H - 1) - 0.5) * 2.0;
+            const rx = px * cosA + py * sinA;
+            const ry = -px * sinA + py * cosA;
+
+            // Apply warp to the rotated position before distance measurement
+            const dx = rx + wx * warpStrength;
+            const dy = ry * aspect + wy * warpStrength;
+
+            const dist = Math.sqrt(dx * dx + dy * dy) / islandSize;
+            const falloff = Math.max(0, 1.0 - dist);
+
+            // Hard border fade: guarantees Deep Water at every map edge
+            const borderDist = Math.min(x, y, W - 1 - x, H - 1 - y);
+            const borderFade = Math.min(1.0, borderDist / 10.0);
+
+            const e = (fbm * 0.58 + falloff * 0.52) * borderFade;
+            rawElev[y * W + x] = e;
+            if (e < minE) minE = e;
+            if (e > maxE) maxE = e;
+          }
+        }
+
+        const rangeE = (maxE - minE) || 1;
+
+        // Pass 2: normalise elevation, sample moisture/temp, classify tiles
+        const tiles = [];
+        for (let y = 0; y < H; y++) {
+          const row = [];
+          for (let x = 0; x < W; x++) {
+            const e = (rawElev[y * W + x] - minE) / rangeE;
+            const m = moistNoise.fbm((x + ox) * scaleM, (y + oy) * scaleM, 5, 0.50, 2.0);
+            const latT = 1.0 - Math.abs(y / (H - 1) - 0.5) * 2.0; // 1 at equator, 0 at poles
+            const noiseT = tempNoise.fbm((x + ox) * scaleT, (y + oy) * scaleT, 4, 0.50, 2.0);
+            const t = latT * 0.6 + noiseT * 0.4;
+            row.push({ terrain: TerrainClassifier.classify(e, m, t), elevation: e, moisture: m, temperature: t });
+          }
+          tiles.push(row);
+        }
+
+        // Rivers use a completely independent RNG seeded from the same key
+        // so they are deterministic without affecting the noise-based tile layout
+
+        // ── Pass 3: Remove small land masses ──────────────────────
+        // Any contiguous land component whose bounding box is smaller than
+        // 20×20 tiles is converted to water/reef by LandCleaner.
+        LandCleaner.clean(tiles, W, H);
+
+        const baseMap = new GameMap(this._key, tiles, W, H, []);
+        const riverRng = new SeededRNG(this._key + '_RIVERS');
+        const rivers = RiverGenerator.generate(baseMap, riverRng);
+
+        const locRng = new SeededRNG(this._key + '_LOCS');
+        const locations = LocationGenerator.generate(new GameMap(this._key, tiles, W, H, rivers), locRng);
+
+        return new GameMap(this._key, tiles, W, H, rivers, locations);
+      }
+    }
+
+    /* ===================================================================
+       FantasyNamer  —  Deterministic terrain name from a SeededRNG.
+       =================================================================== */
+    class FantasyNamer {
+      static generate(rng) {
+        const PRE = ['Al', 'Bel', 'Cal', 'Dor', 'El', 'Far', 'Gal', 'Hel', 'Il', 'Kal', 'Lor', 'Mor', 'Nel', 'Or', 'Pal', 'Ral', 'Sal', 'Thal', 'Val', 'Wor', 'Zel', 'Aen', 'Bor', 'Cir'];
+        const MID = ['an', 'ar', 'en', 'er', 'eth', 'ian', 'in', 'ir', 'on', 'or', 'ul', 'un', 'ur', 'ath', 'im', 'os'];
+        const SUF = ['dor', 'heim', 'mar', 'moor', 'nor', 'os', 'thal', 'tor', 'val', 'veld', 'vor', 'wyn', 'duin', 'gard', 'fall', 'meer'];
+        const TITLES = ['Kingdom', 'Terrain', 'Dominion', 'Lands', 'Isle', 'Expanse', 'Reaches', 'Territories', 'Principality'];
+        const r = rng.fork('name');
+        const pre = PRE[r.int(0, PRE.length - 1)];
+        const mid = r.next() > 0.42 ? MID[r.int(0, MID.length - 1)] : '';
+        const suf = SUF[r.int(0, SUF.length - 1)];
+        const ttl = TITLES[r.int(0, TITLES.length - 1)];
+        return { name: pre + mid + suf, title: ttl };
+      }
+    }
+
+    /* ===================================================================
+       MapRenderer  —  Draws a GameMap to an HTML canvas element.
+    
+       Render pipeline:
+         1. ImageData pixel fill   — base terrain colour + elevation shading
+                                      + deterministic per-tile jitter
+         2. Coastline borders      — 1-px dark lines at water↔land seams
+         3. Terrain symbols        — mountain △, forest •, swamp ×
+         4. Rivers                 — tapered blue paths, source → mouth
+         5. Vignette               — radial darkening at map edges
+       =================================================================== */
+    class MapRenderer {
+      static TILE_SIZE = 2; // pixels per tile
+
+      constructor(canvas) {
+        this._canvas = canvas;
+        this._ctx = canvas.getContext('2d');
+        this._ts = MapRenderer.TILE_SIZE;
+      }
+
+      get tileSize() { return this._ts; }
+
+      render(map) {
+        const ts = this._ts;
+        const cw = map.width * ts;
+        const ch = map.height * ts;
+        this._canvas.width = cw;
+        this._canvas.height = ch;
+
+        const ctx = this._ctx;
+
+        // ── 1. Terrain fill with biome blending ─────────────────
+        // Pre-compute one blended+shaded colour per tile into a flat cache,
+        // then write each tile's pixel block from the cache.  This keeps the
+        // inner pixel loop simple and avoids redundant neighbour lookups.
+        const colorCache = new Uint8Array(map.width * map.height * 3);
+        for (let ty = 0; ty < map.height; ty++) {
+          for (let tx = 0; tx < map.width; tx++) {
+            const c = this._blendColor(map, tx, ty);
+            const ci = (ty * map.width + tx) * 3;
+            colorCache[ci] = c.r; colorCache[ci + 1] = c.g; colorCache[ci + 2] = c.b;
+          }
+        }
+
+        const img = ctx.createImageData(cw, ch);
+        const d = img.data;
+        for (let ty = 0; ty < map.height; ty++) {
+          for (let tx = 0; tx < map.width; tx++) {
+            const ci = (ty * map.width + tx) * 3;
+            const r = colorCache[ci], g = colorCache[ci + 1], b = colorCache[ci + 2];
+            for (let py = 0; py < ts; py++) {
+              for (let px = 0; px < ts; px++) {
+                const i = ((ty * ts + py) * cw + (tx * ts + px)) * 4;
+                d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+              }
+            }
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+
+        // ── 2. Coastline borders ─────────────────────────────────
+        ctx.strokeStyle = 'rgba(0,0,0,0.48)';
+        ctx.lineWidth = 1;
+        for (let ty = 0; ty < map.height - 1; ty++) {
+          for (let tx = 0; tx < map.width - 1; tx++) {
+            const cw_ = map.tiles[ty][tx].terrain.group === 'water';
+            const rw = map.tiles[ty][tx + 1].terrain.group === 'water';
+            const bw = map.tiles[ty + 1][tx].terrain.group === 'water';
+            if (cw_ !== rw) {
+              ctx.beginPath();
+              ctx.moveTo((tx + 1) * ts, ty * ts);
+              ctx.lineTo((tx + 1) * ts, (ty + 1) * ts);
+              ctx.stroke();
+            }
+            if (cw_ !== bw) {
+              ctx.beginPath();
+              ctx.moveTo(tx * ts, (ty + 1) * ts);
+              ctx.lineTo((tx + 1) * ts, (ty + 1) * ts);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // ── 3. Terrain symbols ───────────────────────────────────
+        this._drawSymbols(ctx, map, ts);
+
+        // ── 4. Rivers ────────────────────────────────────────────
+        this._drawRivers(ctx, map.rivers, ts);
+
+        // ── 5. Vignette ──────────────────────────────────────────
+        const vg = ctx.createRadialGradient(cw * .5, ch * .5, ch * .14, cw * .5, ch * .5, ch * .76);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, 'rgba(0,0,0,0.50)');
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, cw, ch);
+      }
+
+      /**
+       * Computes a biome-blended, elevation-shaded colour for tile (tx, ty).
+       *
+       * Blending algorithm:
+       *   1. Sample every tile within a RADIUS-tile Chebyshev neighbourhood.
+       *   2. Weight each neighbour with a Gaussian: w = exp(-d² / (2·σ²)).
+       *   3. Coastline guard: water tiles only blend with water; land tiles
+       *      only blend with land.  This keeps shorelines crisp while all
+       *      inland biome transitions (grass→forest, desert→savanna, etc.)
+       *      dissolve smoothly into one another.
+       *   4. Apply elevation shading and per-tile hash jitter to the final
+       *      blended colour, identical to the old _shadeColor logic.
+       */
+      _blendColor(map, tx, ty) {
+        const RADIUS = 2;          // sample ±2 tiles in each axis (5×5 kernel)
+        const SIGMA = 1.3;        // Gaussian standard deviation in tile units
+        const INV2S2 = 1.0 / (2.0 * SIGMA * SIGMA);
+
+        const centre = map.tiles[ty][tx];
+        const centreWater = centre.terrain.group === 'water';
+
+        let wr = 0, wg = 0, wb = 0, wTotal = 0;
+
+        for (let dy = -RADIUS; dy <= RADIUS; dy++) {
+          for (let dx = -RADIUS; dx <= RADIUS; dx++) {
+            const nx = tx + dx;
+            const ny = ty + dy;
+            if (nx < 0 || nx >= map.width || ny < 0 || ny >= map.height) continue;
+
+            const nb = map.tiles[ny][nx];
+
+            // Coastline guard: skip neighbours on the opposite side of the shoreline.
+            // This prevents ocean blue from bleeding onto beaches and vice-versa.
+            if ((nb.terrain.group === 'water') !== centreWater) continue;
+
+            const d2 = dx * dx + dy * dy;
+            const w = Math.exp(-d2 * INV2S2);
+
+            wr += nb.terrain.r * w;
+            wg += nb.terrain.g * w;
+            wb += nb.terrain.b * w;
+            wTotal += w;
+          }
+        }
+
+        // Normalise blended base colour
+        const br = wr / wTotal;
+        const bg = wg / wTotal;
+        const bb = wb / wTotal;
+
+        // Elevation shading + deterministic jitter (unchanged from before)
+        const elevShade = (centre.elevation - 0.5) * 0.44;
+        const hash = ((tx * 1973 ^ ty * 9733) * 2654435761) >>> 0;
+        const jitter = ((hash & 0xFF) / 255.0 - 0.5) * 0.065;
+        const f = 1.0 + elevShade + jitter;
+        const clamp = v => Math.max(0, Math.min(255, Math.round(v * f)));
+        return { r: clamp(br), g: clamp(bg), b: clamp(bb) };
+      }
+
+
+      /**
+       * Draws all named locations as icon + label overlays.
+       *
+       * Two render passes:
+       *   Pass A — non-settlement locations (ruins, dungeons, towers, etc.)
+       *            small backdrop circle + icon glyph + dim label.
+       *   Pass B — settlements (CITY, TOWN, PORT)
+       *            larger glowing halo + filled backdrop + icon + bold
+       *            coloured label.  Cities get an additional outer pulse ring.
+       */
+      _drawLocations(ctx, locations, ts) {
+        if (!locations || locations.length === 0) return;
+
+        const SETTLEMENT_IDS = new Set([
+          LocationType.CITY.id,
+          LocationType.TOWN.id,
+          LocationType.PORT.id,
+        ]);
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // ── Pass A: non-settlement locations ─────────────────────────
+        for (const loc of locations) {
+          if (SETTLEMENT_IDS.has(loc.type.id)) continue;
+          const cx = loc.x * ts + ts * 0.5;
+          const cy = loc.y * ts + ts * 0.5;
+          const R = 6;
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, R + 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, R, 0, Math.PI * 2);
+          ctx.fillStyle = loc.type.color + 'cc';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.40)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+
+          ctx.font = 'bold 7px serif';
+          ctx.fillStyle = 'rgba(0,0,0,0.82)';
+          ctx.fillText(loc.type.icon, cx, cy);
+
+          const labelY = cy + R + 5;
+          ctx.font = 'bold 6px serif';
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.lineWidth = 2.5;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(loc.name, cx, labelY);
+          ctx.fillStyle = '#c8bea8';
+          ctx.fillText(loc.name, cx, labelY);
+        }
+
+        // ── Pass B: settlements ───────────────────────────────────────
+        for (const loc of locations) {
+          if (!SETTLEMENT_IDS.has(loc.type.id)) continue;
+
+          const cx = loc.x * ts + ts * 0.5;
+          const cy = loc.y * ts + ts * 0.5;
+          const isCity = loc.type.id === LocationType.CITY.id;
+          const isPort = loc.type.id === LocationType.PORT.id;
+
+          // Marker radius: city=10, town=8, port=8
+          const R = isCity ? 10 : 8;
+
+          // ── Outer pulse ring (cities only) ─────────────────────────
+          if (isCity) {
+            const grad = ctx.createRadialGradient(cx, cy, R, cx, cy, R + 10);
+            grad.addColorStop(0, 'rgba(255,210,80,0.35)');
+            grad.addColorStop(1, 'rgba(255,210,80,0)');
+            ctx.beginPath();
+            ctx.arc(cx, cy, R + 10, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+          }
+
+          // ── Halo glow ring ────────────────────────────────────────
+          const haloColor = isCity ? 'rgba(255,200,60,'
+            : isPort ? 'rgba(80,180,255,'
+              : 'rgba(220,165,60,';
+          const haloGrad = ctx.createRadialGradient(cx, cy, R * 0.6, cx, cy, R + 5);
+          haloGrad.addColorStop(0, haloColor + '0.45)');
+          haloGrad.addColorStop(1, haloColor + '0)');
+          ctx.beginPath();
+          ctx.arc(cx, cy, R + 5, 0, Math.PI * 2);
+          ctx.fillStyle = haloGrad;
+          ctx.fill();
+
+          // ── Shadow ring ───────────────────────────────────────────
+          ctx.beginPath();
+          ctx.arc(cx, cy, R + 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(0,0,0,0.65)';
+          ctx.fill();
+
+          // ── Filled backdrop circle ────────────────────────────────
+          ctx.beginPath();
+          ctx.arc(cx, cy, R, 0, Math.PI * 2);
+          ctx.fillStyle = loc.type.color + 'ee';
+          ctx.fill();
+          // Bright rim
+          ctx.strokeStyle = isCity ? 'rgba(255,240,160,0.90)'
+            : isPort ? 'rgba(160,220,255,0.80)'
+              : 'rgba(255,220,130,0.75)';
+          ctx.lineWidth = isCity ? 1.4 : 1.1;
+          ctx.stroke();
+
+          // ── Settlement shape marker ────────────────────────────────
+          // City: white 4-pointed star; Town: filled square; Port: anchor-dot
+          if (isCity) {
+            ctx.fillStyle = 'rgba(255,255,220,0.95)';
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+              const rr = i % 2 === 0 ? R * 0.62 : R * 0.28;
+              i === 0 ? ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr)
+                : ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+            }
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            // Town/Port: centred icon glyph
+            ctx.font = 'bold 8px serif';
+            ctx.fillStyle = 'rgba(0,0,0,0.85)';
+            ctx.fillText(loc.type.icon, cx, cy);
+          }
+
+          // ── Name label — bold, coloured, larger ───────────────────
+          const labelY = cy + R + 6;
+          const labelColor = isCity ? '#ffe890'
+            : isPort ? '#90d8ff'
+              : '#ffd880';
+          ctx.font = 'bold ' + (isCity ? 8 : 7) + 'px serif';
+          ctx.strokeStyle = 'rgba(0,0,0,0.92)';
+          ctx.lineWidth = 3.0;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(loc.name, cx, labelY);
+          ctx.fillStyle = labelColor;
+          ctx.fillText(loc.name, cx, labelY);
+
+          // Type sub-label (dim, small) directly under the name
+          const subY = labelY + 7;
+          ctx.font = '5px serif';
+          ctx.fillStyle = 'rgba(255,255,255,0.45)';
+          ctx.fillText(loc.type.label, cx, subY);
+        }
+
+        ctx.restore();
+      }
+
+      /** Draws small terrain symbols every STRIDE tiles. */
+      _drawSymbols(ctx, map, ts) {
+        const STRIDE = 7;   // screen spacing ~14px at ts=2
+        const SZ = 7;   // fixed symbol size in pixels regardless of ts
+        ctx.lineWidth = 0.7;
+        for (let ty = 1; ty < map.height - 1; ty += STRIDE) {
+          for (let tx = 1; tx < map.width - 1; tx += STRIDE) {
+            const tile = map.tiles[ty][tx];
+            const group = tile.terrain.group;
+            const cx = tx * ts + ts * 0.5;
+            const cy = ty * ts + ts * 0.5;
+
+            if (group === 'mountain' || group === 'snow') {
+              const isSnow = tile.terrain === Terrain.SNOW_PEAKS;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy - SZ * 0.52);
+              ctx.lineTo(cx + SZ * 0.44, cy + SZ * 0.38);
+              ctx.lineTo(cx - SZ * 0.44, cy + SZ * 0.38);
+              ctx.closePath();
+              ctx.fillStyle = isSnow ? 'rgba(255,255,255,0.26)' : 'rgba(0,0,0,0.18)';
+              ctx.strokeStyle = isSnow ? 'rgba(180,195,230,0.46)' : 'rgba(0,0,0,0.34)';
+              ctx.fill(); ctx.stroke();
+
+            } else if (group === 'forest') {
+              ctx.beginPath();
+              ctx.arc(cx, cy, SZ * 0.4, 0, Math.PI * 2);
+              ctx.fillStyle = 'rgba(0,0,0,0.24)';
+              ctx.fill();
+
+            } else if (group === 'swamp') {
+              const d = SZ * 0.38;
+              ctx.strokeStyle = 'rgba(0,0,0,0.26)';
+              ctx.beginPath(); ctx.moveTo(cx - d, cy - d); ctx.lineTo(cx + d, cy + d); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(cx + d, cy - d); ctx.lineTo(cx - d, cy + d); ctx.stroke();
+            }
+          }
+        }
+      }
+
+      /**
+       * Draws all rivers as tapered blue paths.
+       *
+       * Each river is rendered in two passes:
+       *   Pass A — a slightly wider dark-blue shadow for depth.
+       *   Pass B — the bright river colour on top.
+       *
+       * Width tapers from thin at the source (headwaters) to thicker near
+       * the mouth, simulating tributaries accumulating water downstream.
+       * Width is computed segment-by-segment so the taper is continuous.
+       *
+       * @param {CanvasRenderingContext2D}         ctx
+       * @param {Array<Array<{x:number,y:number}>>} rivers
+       * @param {number}                           ts  tile size in pixels
+       */
+      _drawRivers(ctx, rivers, ts) {
+        if (!rivers || rivers.length === 0) return;
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        for (const path of rivers) {
+          if (path.length < 2) continue;
+
+          const totalLen = path.length;
+
+          // Minimum and maximum stroke widths for this river
+          const minW = 1.2;
+          const maxW = Math.min(2.4 + totalLen / 55, 8.0);
+
+          // --- Shadow pass ---
+          for (let i = 1; i < totalLen; i++) {
+            const progress = i / totalLen;
+            ctx.beginPath();
+            ctx.moveTo(path[i - 1].x * ts + ts * 0.5, path[i - 1].y * ts + ts * 0.5);
+            ctx.lineTo(path[i].x * ts + ts * 0.5, path[i].y * ts + ts * 0.5);
+            ctx.strokeStyle = 'rgba(10,30,100,0.38)';
+            ctx.lineWidth = minW + (maxW - minW) * progress + 1.0;
+            ctx.stroke();
+          }
+
+          // --- River colour pass ---
+          for (let i = 1; i < totalLen; i++) {
+            const progress = i / totalLen;
+            ctx.beginPath();
+            ctx.moveTo(path[i - 1].x * ts + ts * 0.5, path[i - 1].y * ts + ts * 0.5);
+            ctx.lineTo(path[i].x * ts + ts * 0.5, path[i].y * ts + ts * 0.5);
+            ctx.strokeStyle = 'rgba(70,148,235,0.78)';
+            ctx.lineWidth = minW + (maxW - minW) * progress;
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    /* ===================================================================
+       TerrainGenerateApp  —  UI controller: controls → generator → renderer.
+       =================================================================== */
+    class TerrainGenerateApp {
+      constructor() {
+        this._map = null;
+        this._renderer = new MapRenderer(document.getElementById('mapCanvas'));
+        this._bindUI();
+        this._randomize();
+      }
+
+      _bindUI() {
+        document.getElementById('generateBtn').addEventListener('click', () => this._generate());
+        document.getElementById('randomBtn').addEventListener('click', () => this._randomize());
+        document.getElementById('copyBtn').addEventListener('click', () => this._copyKey());
+        document.getElementById('exportBtn').addEventListener('click', () => this._exportPNG());
+        document.getElementById('seedInput').addEventListener('keydown', e => {
+          if (e.key === 'Enter') this._generate();
+        });
+        const canvas = document.getElementById('mapCanvas');
+        canvas.addEventListener('mousemove', e => this._onHover(e));
+        canvas.addEventListener('mouseleave', () => this._clearHover());
+      }
+
+      _generate() {
+        const raw = document.getElementById('seedInput').value.trim().toUpperCase();
+        const key = raw || SeededRNG.randomKey();
+        document.getElementById('seedInput').value = key;
+        this._generateMap(key);
+      }
+
+      _randomize() {
+        const key = SeededRNG.randomKey();
+        document.getElementById('seedInput').value = key;
+        this._generateMap(key);
+      }
+
+      _generateMap(key) {
+        const overlay = document.getElementById('loadingOverlay');
+        const msg = document.getElementById('loadingMsg');
+        overlay.style.display = 'flex';
+        msg.textContent = 'Building terrain…';
+
+        // Two deferred frames: first renders the overlay, second runs generation
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+          msg.textContent = 'Tracing rivers…';
+          requestAnimationFrame(() => setTimeout(() => {
+            const gen = new MapGenerator({ key });
+            this._map = gen.generate();
+            msg.textContent = 'Painting map…';
+            requestAnimationFrame(() => setTimeout(() => {
+              this._renderer.render(this._map);
+              this._updateSidebar();
+              overlay.style.display = 'none';
+            }, 10));
+          }, 10));
+        }, 10)));
+      }
+
+      _copyKey() {
+        const key = document.getElementById('seedInput').value;
+        if (navigator.clipboard) navigator.clipboard.writeText(key).catch(() => { });
+        const btn = document.getElementById('copyBtn');
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = orig), 1500);
+      }
+
+      /**
+       * Exports the current canvas as a PNG download.
+       * The filename embeds the map key for easy re-use.
+       */
+      _exportPNG() {
+        if (!this._map) return;
+        const canvas = document.getElementById('mapCanvas');
+        const link = document.createElement('a');
+        link.download = 'terrain-' + this._map.key + '.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }
+
+      _onHover(e) {
+        if (!this._map) return;
+        const rect = e.target.getBoundingClientRect();
+        const ts = this._renderer.tileSize;
+        const tx = Math.floor((e.clientX - rect.left) / ts);
+        const ty = Math.floor((e.clientY - rect.top) / ts);
+        const tile = this._map.tileAt(tx, ty);
+        if (!tile) return;
+
+        document.getElementById('tileInfo').innerHTML =
+          '<span class="t-name">' + tile.terrain.label + '</span>' +
+          'Elevation &nbsp;&nbsp; ' + (tile.elevation * 100).toFixed(1) + '%<br>' +
+          'Moisture &nbsp;&nbsp;&nbsp; ' + (tile.moisture * 100).toFixed(1) + '%<br>' +
+          'Temperature &nbsp;' + (tile.temperature * 100).toFixed(1) + '%<br>' +
+          'Coord &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (' + tx + ', ' + ty + ')';
+
+        // Check if a location is near this tile (within 2 tiles)
+        const loc = this._map.locations.find(l => Math.abs(l.x - tx) <= 1 && Math.abs(l.y - ty) <= 1);
+
+        document.getElementById('tileInfo').innerHTML =
+          '<span class="t-name">' + tile.terrain.label + '</span>' +
+          (loc ? '<span style="color:#e8c84a;display:block;margin-bottom:3px;">' + loc.type.icon + ' ' + loc.name + ' <span style=\'color:var(--text-dim)\'>(' + loc.type.label + ')</span></span>' : '') +
+          'Elevation &nbsp;&nbsp; ' + (tile.elevation * 100).toFixed(1) + '%<br>' +
+          'Moisture &nbsp;&nbsp;&nbsp; ' + (tile.moisture * 100).toFixed(1) + '%<br>' +
+          'Temperature &nbsp;' + (tile.temperature * 100).toFixed(1) + '%<br>' +
+          'Coord &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (' + tx + ', ' + ty + ')';
+
+        const tt = document.getElementById('tooltip');
+        tt.style.display = 'block';
+        tt.style.left = Math.min(e.clientX + 14, window.innerWidth - 165) + 'px';
+        tt.style.top = (e.clientY + 14) + 'px';
+        tt.innerHTML = (loc ? '<strong>' + loc.type.icon + ' ' + loc.name + '</strong>' : '<strong>' + tile.terrain.label + '</strong>') +
+          'Elev ' + (tile.elevation * 100).toFixed(0) + '%' +
+          ' &middot; Moist ' + (tile.moisture * 100).toFixed(0) + '%' +
+          ' &middot; Temp ' + (tile.temperature * 100).toFixed(0) + '%';
+      }
+
+      _clearHover() {
+        document.getElementById('tooltip').style.display = 'none';
+        document.getElementById('tileInfo').textContent = 'Hover over the map to inspect terrain.';
+      }
+
+      _updateSidebar() {
+        const map = this._map;
+        const naming = FantasyNamer.generate(new SeededRNG(map.key));
+
+        document.getElementById('terrainName').textContent = naming.name;
+        document.getElementById('terrainSub').innerHTML =
+          naming.title + '<br><span style="color:var(--gold-dim);letter-spacing:.12em">Key: ' + map.key + '</span>';
+
+        const legendEl = document.getElementById('legendList');
+        legendEl.innerHTML = '';
+        for (const t of TERRAIN_LIST) {
+          const count = map.stats.counts[t.id] || 0;
+          if (!count) continue;
+          const pct = (count / map.stats.total * 100).toFixed(1);
+          const item = document.createElement('div');
+          item.className = 'legend-item';
+          item.innerHTML =
+            '<span class="legend-swatch" style="background:rgb(' + t.r + ',' + t.g + ',' + t.b + ')"></span>' +
+            '<span>' + t.label + '</span>' +
+            '<span class="legend-pct">' + pct + '%</span>';
+          legendEl.appendChild(item);
+        }
+
+        // Location list
+        const locListEl = document.getElementById('locationList');
+        locListEl.innerHTML = '';
+        if (map.locations.length === 0) {
+          locListEl.innerHTML = '<span style="font-size:.6rem;color:#4a4030">None found on this map.</span>';
+        } else {
+          for (const loc of map.locations) {
+            const item = document.createElement('div');
+            item.className = 'loc-item';
+            item.title = loc.type.label + ' at (' + loc.x + ', ' + loc.y + ')';
+            item.innerHTML =
+              '<span class="loc-icon" style="color:' + loc.type.color + '">' + loc.type.icon + '</span>' +
+              '<span class="loc-name">' + loc.name + '</span>' +
+              '<span class="loc-type">' + loc.type.label + '</span>';
+            locListEl.appendChild(item);
+          }
+        }
+
+        document.getElementById('mapStats').innerHTML =
+          '<div class="stat-row"><span class="stat-key">Land</span>' + '<span class="stat-val">' + map.stats.landPct + '%</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Water</span>' + '<span class="stat-val">' + map.stats.waterPct + '%</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Dominant Biome</span>' + '<span class="stat-val">' + (map.stats.dominant ? map.stats.dominant.label : '&#8212;') + '</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Rivers</span>' + '<span class="stat-val">' + map.stats.riverCount + '</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Locations</span>' + '<span class="stat-val">' + map.stats.locationCount + '</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Map Size</span>' + '<span class="stat-val">' + map.width + ' &times; ' + map.height + '</span></div>' +
+          '<div class="stat-row"><span class="stat-key">Total Tiles</span>' + '<span class="stat-val">' + map.stats.total.toLocaleString() + '</span></div>';
+      }
+    }
+
+    // ── Boot ─────────────────────────────────────────────────────────────
+    new TerrainGenerateApp();
+  </script>
+</body>
+
+</html>

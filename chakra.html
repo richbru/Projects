@@ -1,0 +1,1288 @@
+<!doctype html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <title>Chakra</title>
+    <style type="text/css">
+      :root {
+        --div-color: #f90;
+        --text-color: #fff;
+        --info-color: #0ff;
+        --banner-color: #309;
+      }
+
+      * {
+        color: var(--text-color);
+        font-family: Sans-Serif;
+        font-size: 9pt;
+      }
+      body {
+        background-color: #000;
+        margin: 0;
+      }
+      #canvas {
+        border: none;
+        position: absolute;
+        left: 0;
+        top: 0;
+      }
+
+      aside {
+        background-color: #90f;
+        border: solid 4px var(--div-color);
+        border-radius: 24px;
+        color: var(--text-color);
+        padding: 12px;
+        position: absolute;
+        left: 16px;
+        top: 16px;
+        width: 280px;
+        opacity: 0.85;
+        filter: alpha(opacity=85);
+        -moz-opacity: 0.85;
+        filter: progid:DXImageTransform.Microsoft.Alpha(Opacity=85);
+        -khtml-opacity: 0.85;
+        -ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=85)";
+      }
+
+      h1 {
+        color: var(--info-color);
+        font-size: 36pt;
+        font-weight: bold;
+        letter-spacing: -2px;
+        margin: 0;
+      }
+      h1 + section {
+        float: right;
+        margin-top: -41px;
+        width: 105px;
+      }
+
+      section {
+        border-bottom: solid 1px var(--div-color);
+        clear: both;
+        height: 24px;
+        margin-top: 2px;
+      }
+      section.hilite {
+        background-color: var(--div-color);
+        border-radius: 4px;
+        color: var(--banner-color);
+        font-weight: bold;
+        height: auto;
+        margin-bottom: 5px;
+        padding: 1px 10px 1px 1px;
+        text-align: right;
+      }
+      section.hilite i {
+        color: var(--banner-color);
+        font-size: 8pt;
+        font-style: italic;
+        font-weight: normal;
+      }
+      section.hilite span {
+        color: var(--banner-color);
+        float: right;
+        font-size: 8pt;
+        font-style: italic;
+        font-weight: normal;
+        margin-top: 7px;
+        width: 50%;
+      }
+      section.info {
+        font-style: italic;
+      }
+      section.tall {
+        height: 44px;
+      }
+      section.last {
+        border-bottom: none;
+        margin-bottom: 10px;
+      }
+      section.up {
+        margin-top: -2px;
+      }
+
+      p,
+      span {
+        display: block;
+        float: left;
+        line-height: 0;
+        margin-top: 9px;
+        width: 75px;
+      }
+      p.wide {
+        width: 140px;
+      }
+      p.long {
+        width: 100%;
+      }
+
+      i {
+        color: var(--info-color);
+        cursor: help;
+        float: left;
+        font-size: 18pt;
+        font-weight: bold;
+        line-height: 14pt;
+        padding-right: 6px;
+      }
+      i.info {
+        cursor: text;
+        float: none;
+        font-style: normal;
+        line-height: 6pt;
+        padding-right: 0;
+        vertical-align: middle;
+      }
+      .ui-tooltip {
+        border-radius: 4px !important;
+        box-shadow: 0 0 !important;
+        width: 200px;
+      }
+      .ui-tooltip-content {
+        color: #000;
+      }
+
+      button,
+      button.small {
+        color: var(--banner-color);
+        cursor: pointer;
+        float: right;
+        font-weight: bold;
+        margin-right: 8px;
+        width: 104px;
+      }
+      button.small {
+        clear: none;
+        width: 48px;
+      }
+      button.up {
+        margin-top: 5px;
+      }
+
+      input[type="text"] {
+        color: var(--banner-color);
+        font-size: 7pt;
+        line-height: 13px;
+        padding-top: 2px;
+        width: 60px;
+      }
+      input[type="checkbox"] {
+        margin-left: 0;
+      }
+
+      .setting {
+        border: 0;
+        color: var(--info-color);
+        float: left;
+        font-weight: bold;
+      }
+      .slider {
+        float: right;
+        margin: 2px 9px 0 0;
+        width: 100px;
+      }
+      .ui-slider-horizontal .ui-slider-handle {
+        top: -0.98em !important;
+      }
+
+      ul {
+        float: left;
+        list-style-type: none;
+        margin: 0;
+        padding-left: 8px;
+        text-indent: -8px;
+        width: 120px;
+      }
+      ul b {
+        color: var(--info-color);
+        font-weight: bold;
+        padding-right: 6px;
+      }
+      ul.rt {
+        margin-left: 20px;
+      }
+
+      #close-control {
+        margin-right: 0;
+        margin-top: 12px;
+        width: 100%;
+      }
+
+      #cant-run {
+        background-color: var(--banner-color);
+        color: var(--text-color);
+        font-family: Sans-Serif;
+        font-size: 24pt;
+        position: absolute;
+        padding: 48px;
+        left: 0;
+        top: 0;
+        width: 100%;
+      }
+    </style>
+    <link
+      rel="stylesheet"
+      href="https://ajax.googleapis.com/ajax/libs/jqueryui/1.14.1/themes/smoothness/jquery-ui.css"
+    />
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+
+    <aside>
+      <h1>Chakra</h1>
+      <section class="hilite">developed by Richard Brunson</section>
+      <section class="info">
+        Mouse-over the <i class="info">&curren;</i> symbols below for help.
+      </section>
+
+      <section>
+        <i
+          id="new-chakra-label"
+          title="Click the ''Generate'' button to generate a new, random Chakra."
+          >&curren;</i
+        >
+        <p class="wide">New Random Chakra</p>
+        <button id="new-chakra-control">Generate</button>
+      </section>
+      <section>
+        <i
+          id="new-seed-label"
+          title="The random-number seed for the Chakra. You can enter a number here to re-generate a previous Chakra (assuming you saved the original seed), or click the ''New'' button to generate a new random seed. Click the ''Copy'' button to copy the seed to the clipboard. Note that entering a previous seed value will revert that Chakra to its original state; e.g., if you generated a Chakra with 5 petals, then changed it to 7 petals, entering the original seed will revert it back to 5 petals."
+          >&curren;</i
+        >
+        <p>Seed</p>
+        <input id="seed-setting" type="text" value="0" />
+        <button id="new-seed-control" class="small">New</button>
+        <button id="copy-seed-control" class="small">Copy</button>
+      </section>
+      <section class="tall">
+        <i
+          id="petals-label"
+          title="The number of ''petals'' in the Chakra is determined by the seed value. You can select a number here to re-generate the same Chakra with that many petals."
+          >&curren;</i
+        >
+        <p>Petals</p>
+        <span id="petals-setting" class="setting"></span>
+        <span id="petals-control" class="slider"></span>
+        <button id="petals-redraw" class="up">Redraw</button>
+      </section>
+      <section class="tall">
+        <i
+          id="colors-label"
+          title="The colors of the Chakra are determined by the seed value. You can click the ''Randomize'' button to generate new colors, or check the ''Lock'' checkbox to keep the current colors when generating a new (or previous) Chakra."
+          >&curren;</i
+        >
+        <p>Colors</p>
+        <span id="lock-colors-setting" class="setting"></span>
+        <input id="lock-colors-control" type="checkbox" />Lock
+        <button id="colors-redraw">Randomize</button>
+      </section>
+      <section>
+        <i id="line-width-label" title="The width of the lines in the Chakra."
+          >&curren;</i
+        >
+        <p>Line Width</p>
+        <span id="line-width-setting" class="setting"></span>
+        <span id="line-width-control" class="slider"></span>
+      </section>
+      <section>
+        <i
+          id="line-cap-label"
+          title="The shape of the ends of the lines in the Chakra."
+          >&curren;</i
+        >
+        <p>Line Cap</p>
+        <span id="line-cap-setting" class="setting"></span>
+        <span id="line-cap-control" class="slider"></span>
+      </section>
+      <section>
+        <i
+          id="line-join-label"
+          title="The shape of the corners of the lines in the Chakra."
+          >&curren;</i
+        >
+        <p>Line Join</p>
+        <span id="line-join-setting" class="setting"></span>
+        <span id="line-join-control" class="slider"></span>
+      </section>
+      <section>
+        <i id="draw-mode-label" title="The drawing mode for the Chakra."
+          >&curren;</i
+        >
+        <p>Mode</p>
+        <span id="draw-mode-setting" class="setting"></span>
+        <span id="draw-mode-control" class="slider"></span>
+      </section>
+      <section>
+        <i id="tracers-label" title="Whether to show tracers in the Chakra."
+          >&curren;</i
+        >
+        <p>Tracers</p>
+        <span id="tracers-setting" class="setting"></span>
+        <input id="tracers-control" type="checkbox" />Show
+      </section>
+      <section>
+        <i id="trails-label" title="Whether to show trails in the Chakra."
+          >&curren;</i
+        >
+        <p>Trails</p>
+        <span id="trails-setting" class="setting"></span>
+        <input id="trails-control" type="checkbox" />Show
+      </section>
+      <section>
+        <i
+          id="opacity-label"
+          title="The opacity of the Chakra. Lower values make the Chakra more transparent, while higher values make it more opaque."
+          >&curren;</i
+        >
+        <p>Opacity</p>
+        <span id="opacity-setting" class="setting"></span>
+        <span id="opacity-control" class="slider"></span>
+      </section>
+      <section>
+        <i
+          id="draw-speed-label"
+          title="The speed of the drawing in the Chakra. When using the keyboard, the left and right arrow keys can be used to change the speed from minimum to maximum. The up and down arrow keys can be used to increase or decrease the speed in smaller increments."
+          >&curren;</i
+        >
+        <p>Speed</p>
+        <span id="draw-speed-setting" class="setting"></span>
+        <span id="draw-speed-control" class="slider"></span>
+      </section>
+      <section class="last">
+        <i
+          id="rotation-label"
+          title="The rotation of the Chakra. Checking ''Clockwise'' rotates the Chakra forwards, unchecking rotates it backwards."
+          >&curren;</i
+        >
+        <p>Rotation</p>
+        <span id="rotation-setting" class="setting"></span>
+        <input id="rotation-control" type="checkbox" />Clockwise
+      </section>
+
+      <section class="hilite">
+        Key Commands <span>(when this panel is closed)</span>
+      </section>
+      <section class="last up">
+        <ul>
+          <li><b>0-9,A,B</b> Change the number of petals</li>
+          <li><b>SPACE</b> Generate a new Chakra</li>
+          <li><b>ARROWS</b> Change the drawing speed</li>
+          <li><b>C</b> Change colors</li>
+          <li><b>L</b> Lock / unlock colors</li>
+        </ul>
+        <ul class="rt">
+          <li><b>M</b> Cycle through drawing modes</li>
+          <li><b>R</b> Reverse rotation direction</li>
+          <li><b>T</b> Toggle tracers on/off</li>
+          <li><b>Y</b> Toggle trails on/off</li>
+          <li><b>/ or ?</b> Show or hide this help screen</li>
+        </ul>
+      </section>
+
+      <section class="last">
+        <button id="close-control">Close This Panel</button>
+      </section>
+    </aside>
+
+    <div id="cant-run" style="display: none">
+      This application cannot run in this browser / version.
+      <br />
+      Chakra requires a browser that supports the Canvas element.
+    </div>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.14.1/jquery-ui.min.js"></script>
+    <script src="https://unpkg.com/the-finger/dist/thefinger.min.js"></script>
+    <script type="text/javascript" defer="defer">
+      const Circle = 2.0 * Math.PI,
+        DegreesToRadians = Math.PI / 180.0,
+        ShapeTypes = { Rectangle: 0, Arc: 1, Blob: 2, Polygon: 3 },
+        LineCaps = ["Round", "Square", "Butt"],
+        LineCapsLength = LineCaps.length,
+        LineJoins = ["Round", "Bevel", "Miter"],
+        LineJoinsLength = LineJoins.length,
+        Modes = [
+          "Lighter",
+          "Source-Out",
+          "Darker",
+          "Xor",
+          "Copy",
+          "Destination-Atop",
+        ],
+        ModesLength = Modes.length,
+        CH = "checked",
+        TooltipOptions = {
+          position: { my: "left+15 center", at: "right center" },
+        };
+
+      let Page,
+        Canvas,
+        Context,
+        Help,
+        ShowHelpScreen,
+        Finger,
+        SizeX,
+        SizeY,
+        SizeMax,
+        CenterX,
+        CenterY,
+        ShapeTypesCount = ShapeTypes.Polygon,
+        Spins = [],
+        SpinsSet = false,
+        Shapes,
+        Composition,
+        Alpha,
+        Fill,
+        Stroke,
+        Layer,
+        NewChakraControl,
+        Seed = 0,
+        Prng,
+        SeedSetting,
+        NewSeedControl,
+        CopySeedControl,
+        PetalsSetting,
+        PetalsControl,
+        PetalsRedraw,
+        PetalsDefault,
+        PetalsCount,
+        OpacitySetting,
+        OpacityControl,
+        OpacityDefault,
+        LineWidthSetting,
+        LineWidthControl,
+        LineWidthMin,
+        LineWidthMax,
+        LineWidthDefault,
+        LineWidth,
+        LockColorsSetting,
+        LockColorsControl,
+        LockColorsSet,
+        ColorsRedraw,
+        RotationControl,
+        Rotation,
+        Rotate,
+        RotateAmount,
+        Bounce,
+        BounceAmount,
+        LineCapSetting,
+        LineCapControl,
+        LineCap,
+        LineJoinSetting,
+        LineJoinControl,
+        LineJoin,
+        Mode = 0,
+        TracersSetting,
+        TracersControl,
+        TracerCount,
+        ShowTracers,
+        TrailsSetting,
+        TrailsControl,
+        ShowTrails,
+        DrawSpeedSetting,
+        DrawSpeedControl,
+        Delay,
+        DelayMax;
+
+      const Draw = () => {
+        let context = Context,
+          spins = Spins,
+          shapes = Shapes,
+          tracerCount = TracerCount,
+          showTracers = ShowTracers,
+          rotation = Rotation,
+          shapeTypes = ShapeTypes,
+          bounce,
+          rotate,
+          s,
+          p,
+          pl,
+          layer,
+          i,
+          j;
+
+        if (!ShowTrails) {
+          context.clearRect(0, 0, SizeX, SizeY);
+        }
+
+        context.save();
+        context.translate(CenterX, CenterY);
+        context.rotate(Rotation * Spins[Bounce].Radians);
+        bounce = Spins[Bounce].Sin * BounceAmount;
+        rotate = Rotation * Spins[Rotate].Radians;
+
+        for (layer = showTracers ? tracerCount : 1; layer--; ) {
+          for (i = shapes[layer].length; i--; ) {
+            context.save();
+
+            s = shapes[layer][i];
+            context.rotate(rotation * s.Angle);
+            context.translate(bounce * s.OffsetX, bounce * s.OffsetY);
+            context.rotate(rotate);
+
+            context.beginPath();
+            switch (s.Type) {
+              case shapeTypes.Arc:
+                context.arc(0, 0, s.Width, 0, s.ArcAngle, true);
+                break;
+              case shapeTypes.Blob:
+                p = s.Points;
+                pl = p.length;
+                context.moveTo(p[4], p[5]);
+                for (j = pl; j-- >= 6; ) {
+                  context.bezierCurveTo(
+                    p[j--],
+                    p[j--],
+                    p[j--],
+                    p[j--],
+                    p[j--],
+                    p[j--],
+                  );
+                }
+                break;
+              case shapeTypes.Polygon:
+                p = s.Points;
+                pl = p.length;
+                context.moveTo(p[0], p[1]);
+                for (j = pl; j-- >= 2; ) {
+                  context.lineTo(p[j--], p[j--]);
+                }
+                break;
+              default:
+                context.fillRect(0, 0, s.Width, s.Height);
+                context.strokeRect(0, 0, s.Width, s.Height);
+                break;
+            }
+
+            if (s.ClosePath) {
+              context.closePath();
+            }
+            context.stroke();
+            context.fill();
+
+            context.restore();
+          }
+        }
+        context.restore();
+
+        if (Bounce++ >= 360) {
+          Bounce = 0;
+        }
+        Rotate += RotateAmount;
+        if (Rotate >= 360) {
+          Rotate -= 360;
+        }
+
+        setTimeout(Draw, Delay);
+      };
+
+      const Mulberry32 = (a) => {
+        return () => {
+          let t = (a += 0x6d2b79f5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+
+      const SetSeed = (s) => {
+        Seed = s >>> 0 || 0;
+        Prng = Mulberry32(Seed);
+        if (SeedSetting) {
+          SeedSetting.val(String(Seed));
+        }
+      };
+
+      const NewRandomSeed = () => {
+        let s = (Date.now() ^ Math.floor(Math.random() * 0x100000000)) >>> 0;
+        if (s === 0) {
+          s = 1;
+        }
+        SetSeed(s);
+      };
+
+      const Rnd2 = (min, max) => {
+        return Math.floor((max - min + 1) * Prng() + min);
+      };
+
+      const Rnd = (max) => {
+        return Rnd2(0, max);
+      };
+
+      const Bit = () => {
+        return Rnd(1) === 0;
+      };
+
+      const RandomColor = () => {
+        const rnd = Rnd;
+        return (
+          "#" +
+          rnd(15).toString(16) +
+          rnd(15).toString(16) +
+          rnd(15).toString(16)
+        );
+      };
+
+      const RandomGradient = () => {
+        const gradient = Bit()
+          ? Context.createLinearGradient(
+              0,
+              0,
+              Rnd2(CenterX, SizeX),
+              Rnd2(CenterY, SizeY),
+            )
+          : Context.createRadialGradient(
+              CenterX,
+              CenterY,
+              0,
+              CenterX,
+              CenterY,
+              Rnd(SizeMax),
+            );
+        if (Bit()) {
+          gradient.addColorStop(0, RandomColor());
+        }
+        const stops = Rnd2(1, 3),
+          stop = 1 / (stops + 1);
+        for (let i = 0; i < stops; i++) {
+          gradient.addColorStop(
+            stop * (i + 1) + Rnd2(-10, 10) / 100,
+            RandomColor(),
+          );
+        }
+        if (Bit()) {
+          gradient.addColorStop(1, RandomColor());
+        }
+        return gradient;
+      };
+
+      class Shape {
+        constructor(
+          type,
+          x,
+          y,
+          width,
+          height,
+          angle,
+          arcAngle,
+          radius,
+          points,
+          closePath,
+        ) {
+          this.Type = type;
+          this.X = x;
+          this.Y = y;
+          this.Width = width;
+          this.Height = height;
+          this.OffsetX = -width / 2;
+          this.OffsetY = -height / 2;
+          this.Angle = angle;
+          this.ArcAngle = arcAngle;
+          this.Radius = radius;
+          this.Points = points;
+          this.ClosePath = closePath;
+        }
+      }
+
+      const UpdateSettings = () => {
+        const lineCap = LineCaps[LineCap],
+          lineJoin = LineJoins[LineJoin];
+        Context.globalCompositeOperation = Composition.toLowerCase();
+        Context.globalAlpha = Alpha / 100;
+        Context.lineWidth = LineWidth;
+        Context.lineCap = lineCap.toLowerCase();
+        Context.lineJoin = lineJoin.toLowerCase();
+        Context.strokeStyle = Stroke;
+        Context.fillStyle = Fill;
+
+        const lc = LockColorsSet,
+          r = Rotation === 1,
+          d = DelayMax - Delay,
+          tracers = ShowTracers,
+          trails = ShowTrails;
+        PetalsSetting.html(PetalsCount);
+        PetalsControl.slider({ value: PetalsCount });
+        OpacitySetting.html(Alpha + "%");
+        OpacityControl.slider({ value: Alpha });
+        LineWidthSetting.html(LineWidth);
+        LineWidthControl.slider({ value: LineWidth });
+        LockColorsSetting.html(lc ? "Locked" : "");
+        LockColorsControl.prop(CH, lc);
+        ColorsRedraw.prop("disabled", LockColorsSet);
+        ColorsRedraw.css("cursor", LockColorsSet ? "not-allowed" : "pointer");
+        RotationSetting.html(r ? "Forward" : "Backward");
+        RotationControl.prop(CH, r ? true : false);
+        LineCapSetting.html(lineCap);
+        LineCapControl.slider({ value: LineCap });
+        LineJoinSetting.html(lineJoin);
+        LineJoinControl.slider({ value: LineJoin });
+        DrawModeSetting.html(
+          Composition.indexOf("Dest") > -1 ? "Dest'n-Atop" : Composition,
+        );
+        DrawModeControl.slider({ value: Mode });
+        TracersSetting.html(tracers ? "On" : "");
+        TracersControl.prop(CH, tracers ? true : false);
+        TrailsSetting.html(trails ? "On" : "");
+        TrailsControl.prop(CH, trails ? true : false);
+        DrawSpeedSetting.html(
+          Delay
+            ? Delay === DelayMax
+              ? "Minimum"
+              : Math.floor((d * 100) / DelayMax) + "%"
+            : "Maximum",
+        );
+        DrawSpeedControl.slider({ value: d });
+        if (SeedSetting) {
+          SeedSetting.val(String(Seed));
+        }
+      };
+
+      const ChangeColors = () => {
+        Page.css("background-color", RandomColor());
+        Stroke = RandomGradient();
+        Context.strokeStyle = Stroke;
+        Fill = RandomGradient();
+        Context.fillStyle = Fill;
+      };
+
+      const CycleMode = () => {
+        Mode = Mode++ % ModesLength;
+        Composition = Modes[Mode];
+        Context.globalCompositeOperation = Composition.toLowerCase();
+      };
+
+      const ChangeDelay = (increase) => {
+        const math = Math;
+        Delay = math.min(
+          math.max(0, Delay + (increase ? -1 : 1) * 10),
+          DelayMax,
+        );
+      };
+
+      const ShowHelp = () => {
+        ShowHelpScreen = true;
+        Help.css("display", "block");
+      };
+
+      const HideHelp = () => {
+        ShowHelpScreen = false;
+        Help.css("display", "none");
+      };
+
+      const ToggleHelp = () => {
+        ShowHelpScreen = !ShowHelpScreen;
+        if (ShowHelpScreen) {
+          ShowHelp();
+        } else {
+          HideHelp();
+        }
+      };
+
+      const Reset = () => {
+        Mode = 0;
+        Composition = Modes[Mode];
+        Alpha = 50;
+        LineWidth = 12;
+        LineCap = 0;
+        LineJoin = 0;
+        ShowTracers = false;
+        ShowTrails = false;
+        Delay = 0;
+        DelayMax = 500;
+      };
+
+      const NewChakra = () => {
+        NewRandomSeed();
+        MakeShapes();
+      };
+
+      const MakeShapes = (count, useNewShape) => {
+        Prng = Mulberry32(Seed);
+        count = count === undefined ? Rnd2(2, 13) : count;
+        useNewShape = useNewShape === undefined ? true : useNewShape;
+        PetalsCount = count;
+
+        const badBounce = 0.5;
+        let shape,
+          type,
+          pc,
+          i,
+          j,
+          a,
+          angle = Circle / count,
+          maxSize = Math.min(SizeX, SizeY),
+          minSize = Math.max(Math.floor(maxSize / 10), 50),
+          radiusMax = Math.floor(maxSize / 2),
+          polyMax = radiusMax,
+          blobMax = radiusMax,
+          radius = Rnd2(-radiusMax, radiusMax),
+          width = Rnd2(minSize, maxSize),
+          height = Rnd2(minSize, maxSize),
+          arcAngle = 0,
+          points = [],
+          closePath = Bit();
+
+        Reset();
+        if (!LockColorsSet) {
+          ChangeColors();
+        }
+
+        LineWidth = Rnd2(LineWidthMin, LineWidthMax) * 2;
+        Context.lineWidth = LineWidth;
+        LineCap = Rnd(LineCapsLength - 1);
+        Context.lineCap = LineCaps[LineCap].toLowerCase();
+        LineJoin = Rnd(LineJoinsLength - 1);
+        Context.lineJoin = LineJoins[LineJoin].toLowerCase();
+        RotateAmount = Rnd2(1, 4);
+
+        if (useNewShape || !Shapes.length) {
+          Shapes = [];
+          type = Rnd(ShapeTypesCount);
+
+          do {
+            BounceAmount = Rnd2(-100, 100) / 100;
+          } while (BounceAmount >= -badBounce && BounceAmount <= badBounce);
+
+          switch (type) {
+            case ShapeTypes.Arc:
+              arcAngle = Rnd2(45, 360) * DegreesToRadians;
+              break;
+            case ShapeTypes.Blob:
+              pc = Rnd2(3, 12);
+              for (i = 0; i < pc; i++) {
+                for (j = 0; j < 6; j++) {
+                  points.push(Rnd2(-blobMax, blobMax));
+                }
+              }
+              break;
+            case ShapeTypes.Polygon:
+              pc = Rnd2(6, 18);
+              for (i = 0; i < pc; i++) {
+                for (j = 0; j < 2; j++) {
+                  points.push(Rnd2(-polyMax, polyMax));
+                }
+              }
+              break;
+            default:
+              break;
+          }
+        } else {
+          shape = Shapes[0][0];
+          type = shape.Type;
+          width = shape.Width;
+          height = shape.Height;
+          arcAngle = shape.ArcAngle;
+          radius = shape.Radius;
+          points = shape.Points;
+          closePath = shape.ClosePath;
+        }
+
+        for (i = 0; i < TracerCount; i++) {
+          Shapes[i] = [];
+          for (j = 0; j < count; j++) {
+            a = angle * j + 3 * i * DegreesToRadians;
+            Shapes[i][j] = new Shape(
+              type,
+              CenterX + Math.sin(a) * radius,
+              CenterY - Math.cos(a) * radius,
+              width,
+              height,
+              a,
+              arcAngle,
+              radius,
+              points,
+              closePath,
+            );
+          }
+        }
+
+        UpdateSettings();
+      };
+
+      const Click = (e) => {
+        if (ShowHelpScreen) {
+          return;
+        }
+        NewChakra();
+      };
+
+      const Keys = {
+        Number0: 48,
+        Number1: 49,
+        Number0_1Offset: -38,
+        Number2: 50,
+        Number9: 57,
+        Number2_9Offset: -48,
+        Keypad2: 98,
+        Keypad9: 105,
+        Keypad2_9Offset: -96,
+        Keypad0: 96,
+        Keypad1: 97,
+        Keypad0_1Offset: -86,
+        Space: 32,
+        ArrowLeft: 37,
+        ArrowUp: 38,
+        ArrowRight: 39,
+        ArrowDown: 40,
+        A: 65,
+        B: 66,
+        A_BOffset: -53,
+        C: 67,
+        L: 76,
+        M: 77,
+        R: 82,
+        T: 84,
+        Y: 89,
+        SlashQuestion: 191,
+      };
+      const KeyDown = (e) => {
+        const k = e.keyCode;
+        if (ShowHelpScreen) {
+          if (k === Keys.SlashQuestion) {
+            ToggleHelp();
+          }
+          return;
+        }
+
+        switch (true) {
+          case k >= Keys.Number2 && k <= Keys.Number9:
+            MakeShapes(k + Keys.Number2_9Offset);
+            break;
+          case k >= Keys.Keypad2 && k <= Keys.Keypad9:
+            MakeShapes(k + Keys.Keypad2_9Offset);
+            break;
+          default:
+            switch (k) {
+              case Keys.Space:
+                NewChakra();
+                break;
+              case Keys.ArrowLeft:
+                Delay = DelayMax;
+                break;
+              case Keys.ArrowUp:
+                ChangeDelay(true);
+                break;
+              case Keys.ArrowRight:
+                Delay = 0;
+                break;
+              case Keys.ArrowDown:
+                ChangeDelay(false);
+                break;
+              case Keys.Number0:
+                MakeShapes(k - Keys.Number0_1Offset);
+                break;
+              case Keys.Number1:
+                MakeShapes(k - Keys.Number0_1Offset);
+                break;
+              case Keys.A:
+              case Keys.B:
+                MakeShapes(k - Keys.A_BOffset);
+                break;
+              case Keys.C:
+                ChangeColors();
+                break;
+              case Keys.L:
+                LockColorsSet = !LockColorsSet;
+                break;
+              case Keys.M:
+                CycleMode();
+                break;
+              case Keys.R:
+                Rotation *= -1;
+                break;
+              case Keys.T:
+                ShowTracers = !ShowTracers;
+                break;
+              case Keys.Y:
+                ShowTrails = !ShowTrails;
+                break;
+              case Keys.Keypad0:
+              case Keys.Keypad1:
+                MakeShapes(k + Keys.Keypad0_1Offset);
+                break;
+              case Keys.SlashQuestion:
+                ToggleHelp();
+                break;
+              default:
+                break;
+            }
+            break;
+        }
+
+        UpdateSettings();
+      };
+
+      const Resize = () => {
+        Canvas.width = $(window).width();
+        Canvas.height = $(window).height();
+        SizeX = Canvas.width;
+        SizeY = Canvas.height;
+        SizeMax = Math.max(SizeX, SizeY);
+        CenterX = Math.floor(SizeX / 2);
+        CenterY = Math.floor(SizeY / 2);
+        UpdateSettings();
+      };
+
+      class Spin {
+        constructor(angle) {
+          const r = angle * DegreesToRadians;
+          this.Radians = r;
+          this.Sin = Math.sin(r);
+        }
+      }
+
+      const Main = () => {
+        try {
+          Canvas = $("#canvas").get(0);
+          Context = Canvas.getContext("2d");
+        } catch (ex) {
+          $("#cant-run").css("display", "block");
+          return;
+        }
+
+        Page = $("body");
+        Help = $("aside");
+        Finger = new TheFinger(Canvas);
+        Finger.track(
+          "long-press",
+          (gesture, touchHistory) => {
+            ToggleHelp();
+          },
+          {
+            preventDefault: true,
+          },
+        );
+
+        if (!SpinsSet) {
+          for (let i = 0; i <= 360; i++) {
+            Spins[i] = new Spin(i);
+          }
+          SpinsSet = true;
+        }
+
+        SeedSetting = $("#seed-setting");
+        NewRandomSeed();
+        Reset();
+
+        ShowHelpScreen = true;
+        Context.miterLimit = 10;
+        Rotation = 1;
+        Rotate = 0;
+        RotateAmount = 1;
+        Bounce = 0;
+        BounceAmount = 1;
+        TracerCount = 4;
+        Shapes = [];
+
+        $("#new-chakra-label").tooltip(TooltipOptions);
+        NewChakraControl = $("#new-chakra-control");
+        NewChakraControl.click(() => {
+          NewChakra();
+        });
+
+        $("#new-seed-label").tooltip(TooltipOptions);
+        NewSeedControl = $("#new-seed-control");
+        NewSeedControl.click(() => {
+          NewChakra();
+        });
+
+        CopySeedControl = $("#copy-seed-control");
+        CopySeedControl.click(() => {
+          const text = String(Seed);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => {
+              const btn = CopySeedControl,
+                old = btn.text();
+              btn.text(":)");
+              setTimeout(() => {
+                btn.text(old);
+              }, 800);
+            });
+          } else {
+            SeedSetting.select();
+            document.execCommand("copy");
+          }
+        });
+
+        SeedSetting.on("change keyup", (e) => {
+          if (e.type === "keyup" && e.keyCode !== 13) {
+            return;
+          }
+          let v = parseInt(SeedSetting.val(), 10);
+          if (!isNaN(v)) {
+            SetSeed(v);
+            MakeShapes();
+          }
+        });
+
+        $("#petals-label").tooltip(TooltipOptions);
+        PetalsSetting = $("#petals-setting");
+        PetalsControl = $("#petals-control");
+        PetalsDefault = 6;
+        PetalsControl.slider({
+          min: 2,
+          max: 13,
+          step: 1,
+          value: PetalsDefault,
+          slide: (event, ui) => {
+            PetalsCount = ui.value;
+            UpdateSettings();
+          },
+        });
+        PetalsRedraw = $("#petals-redraw");
+        PetalsRedraw.click(() => {
+          MakeShapes(PetalsCount, false);
+        });
+
+        $("#colors-label").tooltip(TooltipOptions);
+        LockColorsSetting = $("#lock-colors-setting");
+        LockColorsControl = $("#lock-colors-control");
+        LockColorsControl.click(() => {
+          LockColorsSet = LockColorsControl.is(`:${CH}`);
+          UpdateSettings();
+        });
+        ColorsRedraw = $("#colors-redraw");
+        ColorsRedraw.click(() => {
+          if (!LockColorsSet) {
+            ChangeColors();
+          }
+          UpdateSettings();
+        });
+
+        $("#line-width-label").tooltip(TooltipOptions);
+        LineWidthSetting = $("#line-width-setting");
+        LineWidthControl = $("#line-width-control");
+        LineWidthMin = 1;
+        LineWidthMax = 100;
+        LineWidthDefault = 12;
+        LineWidthControl.slider({
+          min: LineWidthMin * 2,
+          max: LineWidthMax * 2,
+          step: 2,
+          value: LineWidthDefault,
+          slide: (event, ui) => {
+            LineWidth = ui.value;
+            UpdateSettings();
+          },
+        });
+
+        $("#line-cap-label").tooltip(TooltipOptions);
+        LineCapSetting = $("#line-cap-setting");
+        LineCapControl = $("#line-cap-control");
+        LineCapControl.slider({
+          min: 0,
+          max: LineCapsLength - 1,
+          step: 1,
+          value: 0,
+          slide: (event, ui) => {
+            LineCap = ui.value;
+            UpdateSettings();
+          },
+        });
+
+        $("#line-join-label").tooltip(TooltipOptions);
+        LineJoinSetting = $("#line-join-setting");
+        LineJoinControl = $("#line-join-control");
+        LineJoinControl.slider({
+          min: 0,
+          max: LineJoinsLength - 1,
+          step: 1,
+          value: 0,
+          slide: (event, ui) => {
+            LineJoin = ui.value;
+            UpdateSettings();
+          },
+        });
+
+        $("#draw-mode-label").tooltip(TooltipOptions);
+        DrawModeSetting = $("#draw-mode-setting");
+        DrawModeControl = $("#draw-mode-control");
+        DrawModeControl.slider({
+          min: 0,
+          max: ModesLength - 1,
+          step: 1,
+          value: 0,
+          slide: (event, ui) => {
+            Mode = ui.value;
+            Composition = Modes[Mode];
+            UpdateSettings();
+          },
+        });
+
+        $("#tracers-label").tooltip(TooltipOptions);
+        TracersSetting = $("#tracers-setting");
+        TracersControl = $("#tracers-control");
+        TracersControl.click(() => {
+          ShowTracers = TracersControl.is(`:${CH}`);
+          UpdateSettings();
+        });
+
+        $("#trails-label").tooltip(TooltipOptions);
+        TrailsSetting = $("#trails-setting");
+        TrailsControl = $("#trails-control");
+        TrailsControl.click(() => {
+          ShowTrails = TrailsControl.is(`:${CH}`);
+          UpdateSettings();
+        });
+
+        $("#opacity-label").tooltip(TooltipOptions);
+        OpacitySetting = $("#opacity-setting");
+        OpacityControl = $("#opacity-control");
+        OpacityDefault = 50;
+        OpacityControl.slider({
+          min: 25,
+          max: 95,
+          step: 5,
+          value: OpacityDefault,
+          slide: (event, ui) => {
+            Alpha = ui.value;
+            UpdateSettings();
+          },
+        });
+
+        $("#draw-speed-label").tooltip(TooltipOptions);
+        DrawSpeedSetting = $("#draw-speed-setting");
+        DrawSpeedControl = $("#draw-speed-control");
+        DrawSpeedControl.slider({
+          min: 0,
+          max: DelayMax,
+          step: 10,
+          value: 0,
+          slide: (event, ui) => {
+            Delay = DelayMax - ui.value;
+            UpdateSettings();
+          },
+        });
+
+        $("#rotation-label").tooltip(TooltipOptions);
+        RotationSetting = $("#rotation-setting");
+        RotationControl = $("#rotation-control");
+        RotationControl.click(() => {
+          Rotation = RotationControl.is(`:${CH}`) ? 1 : -1;
+          UpdateSettings();
+        });
+
+        $("#close-control").click(() => {
+          HideHelp();
+          return false; /* cancel further click events */
+        });
+
+        $(document).click(Click);
+        $(document).keydown(KeyDown);
+        $(window).resize(Resize);
+
+        Resize();
+        ChangeColors();
+        MakeShapes();
+        ShowHelp();
+        Draw();
+      };
+
+      $(document).ready(() => {
+        setTimeout(Main, 100);
+      });
+    </script>
+  </body>
+</html>

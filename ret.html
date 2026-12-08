@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="apple-touch-icon" sizes="180x180" href="x/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="x/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="x/favicon-16x16.png" />
+    <link rel="manifest" href="x/site.webmanifest" />
+    <title>RET</title>
+    <style>
+        * {
+            background-color: #000;
+            color: #0f0;
+            font-family: monospace;
+            font-size: 32pt;
+        }
+
+        div {
+            margin-bottom: 20pt;
+            text-align: center;
+        }
+
+        input,
+        .time {
+            color: #f0f;
+        }
+
+        input {
+            border: solid 2px #f0f;
+            border-radius: 20px;
+            text-align: center;
+            width: 300px;
+        }
+
+        #info {
+            font-size: 14pt;
+        }
+    </style>
+</head>
+
+<body>
+    <div>RET!</div>
+    <div><input id="ret" name="ret" type="text" maxlength="10" /></div>
+    <div id="timer"></div>
+    <div id="info"></div>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script defer>
+        const retDat = '10/05/2028',
+            ret = $('#ret'),
+            timer = $('#timer'),
+            day = 24.0 /* sidereal day: 23 + 56 / 60 + 4 / 3600 */,
+            minSecs = 60.0,
+            hourSecs = minSecs * minSecs,
+            daySecs = day * hourSecs /* day X minutes X seconds */,
+            year = 365.25 /* allow for leap years */,
+            yearSecs = year * daySecs,
+            yearMons = 12.0,
+            month = year / yearMons,
+            monYear = year / month;
+
+        const fmt = (x) => {
+            return (x >= 0 && x < 10 ? `0${x}` : `${x}`);
+        };
+
+        const time = (dat) => {
+            const now = new Date(),
+                wkDy = now.getDay(),
+                wkHr = now.getHours(),
+                diff = (dat.getTime() - now.getTime()) / 1000.0,
+                s = Math.floor(diff),
+                d = diff / daySecs,
+                m = d / month,
+                y = diff / yearSecs,
+                yr = Math.floor(y),
+                man = parseFloat(`0.` + (`${m}`).split('.')[1]),
+                mos = Math.floor((y - yr) * monYear),
+                dys = man * month,
+                hrs = (dys - Math.floor(dys)) * day,
+                mns = (hrs - Math.floor(hrs)) * minSecs,
+                scs = (mns - Math.floor(mns)) * minSecs;
+            return {
+                's': s.toLocaleString(),
+                'd': d.toLocaleString(),
+                'm': m.toLocaleString(),
+                'y': y.toLocaleString(),
+                'yr': yr,
+                'mo': fmt(mos),
+                'dy': fmt(Math.floor(dys)),
+                'hr': fmt(Math.floor(hrs)),
+                'mn': fmt(Math.floor(mns)),
+                'sc': fmt(Math.floor(scs))
+            };
+        };
+
+        const fDate = (dat) => {
+            return `${dat.getMonth() + 1}/${dat.getDate()}/${dat.getFullYear()}`;
+        };
+
+        const go = () => {
+            let dat;
+            try {
+                dat = new Date(ret.val());
+            } catch (x) {
+                dat = new Date(retDat);
+            }
+            ret.val(fDate(dat));
+            const t = time(dat);
+            timer.html(
+                `${t.s} s<br/>${t.d} d<br/>${t.m} m<br/>${t.y} y<br/>`
+                + `<span class="time">${t.yr}:${t.mo}:${t.dy}:${t.hr}:${t.mn}:${t.sc}</span>`
+            );
+        };
+
+        setTimeout(() => {
+            $(() => {
+                $(`#info`).html(
+                    `(yr:mo:dy:hr:mn:sc)<br/>`
+                    + `(1 yr = ${year} days; 1 mo = ${month} days)`
+                );
+                ret.val(fDate(new Date(retDat)));
+                go();
+                setInterval(go, 1000);
+            });
+        }, 100);
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://ajax.googleapis.com/ajax/libs/jqueryui/1.14.1/themes/smoothness/jquery-ui.css"
+    />
+    <link href="stylesheet.css" rel="stylesheet" />
+    <title>T-Shirts</title>
+    <style>
+      * {
+        font-family: sans-serif;
+        font-size: 12pt;
+      }
+      body {
+        background-color: #006;
+        padding: 20px;
+      }
+
+      #content {
+        display: none;
+      }
+
+      #loader {
+        align-items: center;
+        display: flex;
+        justify-content: center;
+        margin-top: 50px;
+      }
+      #loader #rot {
+        animation: loader 2.5s linear infinite;
+        border: 12px solid #0f0;
+        border-top-color: #090;
+        border-bottom-color: #090;
+        border-radius: 50%;
+        box-sizing: content-box;
+        display: inline-block;
+        height: 100px;
+        padding: 0;
+        position: absolute;
+        width: 100px;
+      }
+      #loader #lod {
+        color: #060;
+        font-size: 18pt;
+        font-weight: bold;
+        margin-top: 180px;
+        text-align: center;
+      }
+      @keyframes loader {
+        0% {
+          transform: rotate(0deg);
+        }
+
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      h1,
+      h2,
+      h3 {
+        font-weight: bold;
+        margin: 0;
+      }
+      h1,
+      h2 {
+        color: #fff;
+      }
+      h1 {
+        font-size: 30pt;
+      }
+      h2 {
+        font-size: 24pt;
+      }
+      h3 {
+        color: #09f;
+        font-size: 18pt;
+        font-style: italic;
+        padding-top: 20px;
+        padding-bottom: 30px;
+      }
+
+      .link {
+        background-color: #fff;
+        border: 4px solid #09f;
+        border-radius: 20px;
+        color: #60c;
+        float: left;
+        height: 380px;
+        margin-bottom: 20px;
+        margin-right: 20px;
+        padding: 20px;
+        text-decoration: none;
+      }
+      .link img {
+        margin: 0 auto;
+        width: 300px;
+      }
+      .link p {
+        font-size: 18pt;
+        font-weight: bold;
+        margin: 0;
+        padding: 10px 0 0 0;
+        text-align: center;
+      }
+
+      h4 {
+        clear: both;
+        padding-top: 200px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <header></header>
+
+    <main>
+      <div id="loader">
+        <div id="rot"></div>
+        <div id="lod">Loading...</div>
+      </div>
+
+      <div id="content" style="display: none">
+        <h1>Some T-Shirt Designs</h1>
+        <h2>I've come up with over the years...</h2>
+        <h3>They're for sale, so check them out!</h3>
+
+        <a
+          href="https://www.amazon.com/dp/B0HJ9S5DRY"
+          class="link"
+          target="_blank"
+        >
+          <img
+            src="https://m.media-amazon.com/images/I/A1c1zW7psDL._CLa%7C2140%2C2000%7C911KlhDZuML.png%7C0%2C0%2C2140%2C2000%2B0.0%2C0.0%2C2140.0%2C2000.0_AC_SX466_.png"
+            alt="Control The Archons"
+          />
+          <p>Control The Archons</p>
+        </a>
+
+        <a
+          href="https://www.amazon.com/dp/B0HJCC6TBV"
+          class="link"
+          target="_blank"
+        >
+          <img
+            src="https://m.media-amazon.com/images/I/A1c1zW7psDL._CLa%7C2140%2C2000%7C913Fp0zB6uL.png%7C0%2C0%2C2140%2C2000%2B0.0%2C0.0%2C2140.0%2C2000.0_AC_SX569_.png"
+            alt="Don't Feed The Archons"
+          />
+          <p>Don't Feed The Archons</p>
+        </a>
+
+        <a
+          href="https://www.amazon.com/dp/B0G4SHBX9J"
+          class="link"
+          target="_blank"
+        >
+          <img
+            src="https://m.media-amazon.com/images/I/B1pppR4gVKL._CLa%7C2140%2C2000%7C918y3bLzMaL.png%7C0%2C0%2C2140%2C2000%2B0.0%2C0.0%2C2140.0%2C2000.0_AC_SX569_.png"
+            alt="Don't Feed The Archons (3)"
+          />
+          <p>Don't Feed The Archons<br />(3)</p>
+        </a>
+
+        <a
+          href="https://www.amazon.com/dp/B0HJCC6TBV"
+          class="link"
+          target="_blank"
+        >
+          <img
+            src="https://m.media-amazon.com/images/I/B1pppR4gVKL._CLa%7C2140%2C2000%7CA1x-zGkOLcL.png%7C0%2C0%2C2140%2C2000%2B0.0%2C0.0%2C2140.0%2C2000.0_AC_SX569_.png"
+            alt="Power Animals"
+          />
+          <p>Power Animals</p>
+        </a>
+
+        <a
+          href="https://www.amazon.com/dp/B0G76FSD7G"
+          class="link"
+          target="_blank"
+        >
+          <img
+            src="https://m.media-amazon.com/images/I/B1pppR4gVKL._CLa%7C2140%2C2000%7CA1JESn%2BnhYL.png%7C0%2C0%2C2140%2C2000%2B0.0%2C0.0%2C2140.0%2C2000.0_AC_SX569_.png"
+            alt="Quis Custodiet Ipsos Custodes?"
+          />
+          <p>Quis Custodiet<br />Ipsos Custodes?</p>
+        </a>
+
+        <a
+          href="https://www.amazon.com/dp/B0GB2CDP6J"
+          class="link"
+          target="_blank"
+        >
+          <img
+            src="https://m.media-amazon.com/images/I/B1pppR4gVKL._CLa%7C2140%2C2000%7CA1lJjW5DXgL.png%7C0%2C0%2C2140%2C2000%2B0.0%2C0.0%2C2140.0%2C2000.0_AC_SX569_.png"
+            alt="Revelation 9"
+          />
+          <p>Revelation 9</p>
+        </a>
+
+        <a
+          href="https://www.amazon.com/dp/B0G4HZQ4BM"
+          class="link"
+          target="_blank"
+        >
+          <img
+            src="https://m.media-amazon.com/images/I/B1pppR4gVKL._CLa%7C2140%2C2000%7CA1iYZ-spv6L.png%7C0%2C0%2C2140%2C2000%2B0.0%2C0.0%2C2140.0%2C2000.0_AC_SX569_.png"
+            alt="Wizards"
+          />
+          <p>Wizards</p>
+        </a>
+
+        <a
+          href="https://www.amazon.com/dp/B0G5TXQ8KC"
+          class="link"
+          target="_blank"
+        >
+          <img
+            src="https://m.media-amazon.com/images/I/B1pppR4gVKL._CLa%7C2140%2C2000%7CA1tO2eQWeqL.png%7C0%2C0%2C2140%2C2000%2B0.0%2C0.0%2C2140.0%2C2000.0_AC_SX569_.png"
+            alt="Yin-Yang"
+          />
+          <p>Yin-Yang</p>
+        </a>
+
+        <a
+          href="https://www.amazon.com/dp/B0GH2XQQMC"
+          class="link"
+          target="_blank"
+        >
+          <img
+            src="https://m.media-amazon.com/images/I/B1pppR4gVKL._CLa%7C2140%2C2000%7C81Vk4o2mNVL.png%7C0%2C0%2C2140%2C2000%2B0.0%2C0.0%2C2140.0%2C2000.0_AC_SX569_.png"
+            alt="Yin-Yang Man"
+          />
+          <p>Yin-Yang Man</p>
+        </a>
+
+        <h4>&nbsp;</h4>
+      </div>
+    </main>
+
+    <footer></footer>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.14.1/jquery-ui.min.js"></script>
+    <script src="main.js" defer></script>
+    <script defer>
+      const main = () => {
+        $("#loader").hide();
+        $("#content").show();
+      };
+
+      setTimeout(() => {
+        $(main);
+      }, 100);
+    </script>
+  </body>
+</html>

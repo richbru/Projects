@@ -1,0 +1,3703 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Creature Forge</title>
+    <style>
+      :root {
+        --bg: #14171f;
+        --panel: #1b1f2a;
+        --panel-2: #232937;
+        --line: #2f3646;
+        --text: #e6e9f0;
+        --muted: #98a1b3;
+        --accent: #7aa2ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          13px/1.4 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      #app {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        height: 100%;
+      }
+      #viewport {
+        position: relative;
+        min-width: 0;
+        overflow: hidden;
+      }
+      #viewport canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+      }
+      #viewport canvas:active {
+        cursor: grabbing;
+      }
+      #hint {
+        position: absolute;
+        left: 12px;
+        bottom: 10px;
+        color: var(--muted);
+        font-size: 12px;
+        pointer-events: none;
+      }
+      #panel {
+        background: var(--panel);
+        border-left: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      #panelTop {
+        flex: none;
+        padding: 14px 14px 6px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
+      #panelScroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 0 14px 14px;
+      }
+      #panelTop .section:first-of-type {
+        border-top: 0;
+        margin-top: 0;
+        padding-top: 0;
+      }
+      #panel h1 {
+        font-size: 15px;
+        margin: 0 0 12px;
+        letter-spacing: 0.04em;
+      }
+      .section {
+        border-top: 1px solid var(--line);
+        padding: 10px 0 4px;
+        margin-top: 8px;
+      }
+      .section h2 {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: var(--muted);
+        margin: 0 0 8px;
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 7px;
+      }
+      .row label {
+        color: var(--text);
+        flex: 1;
+      }
+      select,
+      input[type="text"],
+      button {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 5px 8px;
+        font: inherit;
+      }
+      select {
+        width: 140px;
+      }
+      input[type="text"] {
+        width: 100%;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      button.primary {
+        background: #2a3b66;
+        border-color: #3d5390;
+      }
+      .btnrow {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .btnrow > * {
+        flex: 1;
+      }
+      .radios {
+        display: flex;
+        gap: 14px;
+      }
+      .radios label {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        cursor: pointer;
+      }
+      #summary {
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 8px;
+        margin: 0;
+        font:
+          12px/1.5 ui-monospace,
+          Consolas,
+          monospace;
+        color: var(--muted);
+        white-space: pre-wrap;
+        max-height: min(42vh, 300px);
+        overflow-y: auto;
+      }
+      #summary.error {
+        color: #ff8f8f;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="viewport">
+        <div id="hint">Drag to rotate &middot; Wheel to zoom</div>
+      </div>
+      <aside id="panel"></aside>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+      "use strict";
+
+      // ==== BEGIN CORE ====
+      // Everything between BEGIN/END CORE is DOM-free so it can be unit-tested headlessly.
+
+      const V3 = THREE.Vector3;
+      const Q = THREE.Quaternion;
+      const UP = new V3(0, 1, 0);
+      const X_AXIS = new V3(1, 0, 0);
+      const Z_AXIS = new V3(0, 0, 1);
+      const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const RAY = new THREE.Raycaster();
+
+      /* ------------------------------------------------------------------ *
+       *  Randomness
+       * ------------------------------------------------------------------ */
+      function hashString(str) {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 0x01000193);
+        }
+        return h >>> 0;
+      }
+
+      /** Deterministic PRNG (mulberry32) with named sub-streams (fork). */
+      class SeededRandom {
+        constructor(seed) {
+          this.seed = seed >>> 0;
+          this.state = this.seed;
+        }
+        /** Independent stream per label, so changing one setting doesn't reshuffle unrelated parts. */
+        fork(label) {
+          return new SeededRandom(hashString(this.seed + ":" + label));
+        }
+        next() {
+          this.state = (this.state + 0x6d2b79f5) >>> 0;
+          let t = this.state;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        }
+        range(a, b) {
+          return a + (b - a) * this.next();
+        }
+        int(a, b) {
+          return b <= a ? a : Math.floor(this.range(a, b + 1));
+        } // inclusive
+        chance(p) {
+          return this.next() < p;
+        }
+        pick(list) {
+          return list[Math.floor(this.next() * list.length)];
+        }
+        static parse(text) {
+          const t = String(text).trim();
+          if (/^-?\d+$/.test(t)) return parseInt(t, 10) >>> 0;
+          return hashString(t || "0");
+        }
+      }
+
+      /* ------------------------------------------------------------------ *
+       *  Shapes
+       *  yBase / yTip: extent of the primitive below/above its centre along local +Y
+       *  inscribed:    radius (fraction of `size`) of a sphere guaranteed inside the shape
+       *  outer:        approximate axis extent (fraction of `size`)
+       *  "Z" variants lie along local Z (heads and torsos); the plain ones run along local Y.
+       * ------------------------------------------------------------------ */
+      const ALL_BASE = [
+        "capsule",
+        "cone",
+        "cylinder",
+        "dodeca",
+        "hexa",
+        "octa",
+        "sphere",
+        "tetra",
+      ];
+      const CONSTRUCT_BASE = ["capsule", "cylinder", "hexa", "octa"]; // Constructs: Capsule, Cylinder, Hexahedron, Octahedron only
+      const baseOf = (s) => s.replace(/Z$/, "");
+
+      /** Which primitives each body part may use (from the specification). */
+      const PAL = {
+        head: ["capsuleZ", "cylinderZ", "dodeca", "hexa", "octa", "sphere"],
+        eye: ["dodeca", "octa", "sphere"],
+        eyestalk: ["capsule", "cone", "cylinder", "tetra"],
+        ear: ["capsule", "cone", "hexa", "octa", "tetra"],
+        antler: ["capsule", "cone", "cylinder", "tetra"],
+        horn: ["cone", "tetra"], // horns and every kind of "spike"
+        neck: ["capsule", "cone", "cylinder", "tetra"],
+        bump: ["capsule", "cylinder", "dodeca", "octa", "sphere"],
+        fin: ["cone", "hexa", "octa", "tetra"],
+        mane: ["capsule", "cylinder", "hexa"],
+        plate: ["hexa"],
+        wing: ["hexa", "octa", "tetra"],
+        torso: ["capsuleZ", "cylinderZ", "dodeca", "octa", "sphere"],
+        limb: ["capsule", "cylinder", "hexa", "tetra"],
+        hand: ["octa", "sphere"],
+        foot: ["hexa"],
+        claw: ["cone", "tetra"],
+        tail: ["capsule", "cone", "cylinder", "tetra"],
+        ball: ["capsule", "dodeca", "octa", "sphere"],
+      };
+
+      /** Capsule as a lathe: unit radius, total half-height 1 (caps are half-ellipsoids, so it can be stretched freely). */
+      function makeCapsule() {
+        const pts = [];
+        for (let i = 0; i <= 6; i++) {
+          const a = -Math.PI / 2 + (i / 6) * (Math.PI / 2);
+          pts.push(new THREE.Vector2(Math.cos(a), -0.5 + 0.5 * Math.sin(a)));
+        }
+        for (let i = 0; i <= 6; i++) {
+          const a = (i / 6) * (Math.PI / 2);
+          pts.push(new THREE.Vector2(Math.cos(a), 0.5 + 0.5 * Math.sin(a)));
+        }
+        pts[0].x = 0;
+        pts[pts.length - 1].x = 0;
+        return new THREE.LatheGeometry(pts, 12);
+      }
+      const ZROT = new THREE.Matrix4().makeRotationX(Math.PI / 2); // maps local +Y onto local +Z
+      const SHAPE_DEFS = {
+        tetra: {
+          yBase: 1 / 3,
+          yTip: 1,
+          inscribed: 1 / 3,
+          outer: 0.75,
+          make() {
+            // 3J tetrahedron, rotated so one vertex points along +Y (a natural "tip")
+            const g = new THREE.TetrahedronGeometry(1);
+            g.applyMatrix4(
+              new THREE.Matrix4().makeRotationFromQuaternion(
+                new Q().setFromUnitVectors(new V3(1, 1, 1).normalize(), UP),
+              ),
+            );
+            return g;
+          },
+        },
+        hexa: {
+          yBase: 1,
+          yTip: 1,
+          inscribed: 1,
+          outer: 1,
+          make: () => new THREE.BoxGeometry(2, 2, 2),
+        },
+        octa: {
+          yBase: 1,
+          yTip: 1,
+          inscribed: 0.577,
+          outer: 1,
+          make: () => new THREE.OctahedronGeometry(1),
+        },
+        dodeca: {
+          yBase: 0.934,
+          yTip: 0.934,
+          inscribed: 0.795,
+          outer: 0.934,
+          make: () => new THREE.DodecahedronGeometry(1),
+        },
+        sphere: {
+          yBase: 1,
+          yTip: 1,
+          inscribed: 0.95,
+          outer: 1,
+          make: () => new THREE.SphereGeometry(1, 14, 10),
+        },
+        capsule: {
+          yBase: 1,
+          yTip: 1,
+          inscribed: 0.9,
+          outer: 1,
+          make: makeCapsule,
+        },
+        cylinder: {
+          yBase: 1,
+          yTip: 1,
+          inscribed: 0.95,
+          outer: 1,
+          make: () => new THREE.CylinderGeometry(1, 1, 2, 12),
+        },
+        cone: {
+          yBase: 1,
+          yTip: 1,
+          inscribed: 0.5,
+          outer: 0.8,
+          make: () => new THREE.ConeGeometry(1, 2, 12),
+        },
+        capsuleZ: {
+          yBase: 1,
+          yTip: 1,
+          inscribed: 0.9,
+          outer: 1,
+          make: () => makeCapsule().applyMatrix4(ZROT),
+        },
+        cylinderZ: {
+          yBase: 1,
+          yTip: 1,
+          inscribed: 0.95,
+          outer: 1,
+          make: () =>
+            new THREE.CylinderGeometry(1, 1, 2, 12).applyMatrix4(ZROT),
+        },
+      };
+
+      class ShapeLibrary {
+        static get(name) {
+          if (!ShapeLibrary._cache) ShapeLibrary._cache = {};
+          return (
+            ShapeLibrary._cache[name] ||
+            (ShapeLibrary._cache[name] = SHAPE_DEFS[name].make())
+          );
+        }
+      }
+
+      function ellipsoidDist(size, quat, dir, factor) {
+        const d = dir
+          .clone()
+          .normalize()
+          .applyQuaternion(quat.clone().invert());
+        const k = Math.hypot(
+          d.x / (size.x * factor),
+          d.y / (size.y * factor),
+          d.z / (size.z * factor),
+        );
+        return 1 / k;
+      }
+
+      /* ---- Convex contact tests ------------------------------------------------------ *
+       * Every primitive is convex, so a world point is inside a part exactly when it lies behind all of that part's
+       * face planes. That gives an exact "do these two parts touch?" test (for limb clearance) and the exact lowest
+       * point of a part (needed for the ground rule: a bounding box is too loose on tilted parts).
+       * --------------------------------------------------------------------------------- */
+      const HULLS = {};
+      function hullOf(shape) {
+        if (HULLS[shape]) return HULLS[shape];
+        const g = ShapeLibrary.get(shape),
+          pos = g.attributes.position,
+          idx = g.index;
+        const nTri = (idx ? idx.count : pos.count) / 3;
+        const P = (i) => [pos.getX(i), pos.getY(i), pos.getZ(i)];
+        const planes = [],
+          samples = [],
+          seen = new Set();
+        const vid = new Map(),
+          vv = [],
+          eset = new Set(),
+          edges = [];
+        const idOf = (p) => {
+          // vertices are welded by position (seams duplicate them)
+          const k =
+            p[0].toFixed(5) + "," + p[1].toFixed(5) + "," + p[2].toFixed(5);
+          let id = vid.get(k);
+          if (id === undefined) {
+            id = vv.length / 3;
+            vid.set(k, id);
+            vv.push(p[0], p[1], p[2]);
+            samples.push(p[0], p[1], p[2]);
+          }
+          return id;
+        };
+        for (let t = 0; t < nTri; t++) {
+          const A = P(idx ? idx.getX(3 * t) : 3 * t),
+            B = P(idx ? idx.getX(3 * t + 1) : 3 * t + 1),
+            C = P(idx ? idx.getX(3 * t + 2) : 3 * t + 2);
+          const ids = [idOf(A), idOf(B), idOf(C)];
+          for (let k = 0; k < 3; k++) {
+            // unique surface edges
+            const u = Math.min(ids[k], ids[(k + 1) % 3]),
+              v = Math.max(ids[k], ids[(k + 1) % 3]);
+            if (u === v || eset.has(u * 65536 + v)) continue;
+            eset.add(u * 65536 + v);
+            edges.push(
+              vv[3 * u],
+              vv[3 * u + 1],
+              vv[3 * u + 2],
+              vv[3 * v],
+              vv[3 * v + 1],
+              vv[3 * v + 2],
+            );
+          }
+          const ux = B[0] - A[0],
+            uy = B[1] - A[1],
+            uz = B[2] - A[2],
+            vx = C[0] - A[0],
+            vy = C[1] - A[1],
+            vz = C[2] - A[2];
+          let nx = uy * vz - uz * vy,
+            ny = uz * vx - ux * vz,
+            nz = ux * vy - uy * vx;
+          const len = Math.hypot(nx, ny, nz);
+          if (len < 1e-9) continue; // degenerate sliver (lathe poles)
+          nx /= len;
+          ny /= len;
+          nz /= len;
+          let d = nx * A[0] + ny * A[1] + nz * A[2];
+          if (d < 0) {
+            nx = -nx;
+            ny = -ny;
+            nz = -nz;
+            d = -d;
+          } // every primitive contains the origin: make normals face outward
+          const key = [nx, ny, nz, d].map((x) => Math.round(x * 1e4)).join(",");
+          if (seen.has(key)) continue; // the two triangles of a flat face share one plane
+          seen.add(key);
+          planes.push(nx, ny, nz, d);
+        }
+        return (HULLS[shape] = {
+          planes: Float64Array.from(planes),
+          samples: Float64Array.from(samples),
+          edges: Float64Array.from(edges),
+        });
+      }
+      /** World-space hull data for a part, computed once its final position is known (cached on the part). */
+      function prepHull(p) {
+        if (p._h) return p._h;
+        p.mesh.updateMatrixWorld(true);
+        const H = hullOf(p.shape),
+          e = p.mesh.matrixWorld.elements;
+        const inv = new THREE.Matrix4()
+          .copy(p.mesh.matrixWorld)
+          .invert().elements;
+        const s = H.samples,
+          ws = new Float64Array(s.length),
+          box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < s.length; i += 3) {
+          const x = s[i],
+            y = s[i + 1],
+            z = s[i + 2];
+          const X = e[0] * x + e[4] * y + e[8] * z + e[12],
+            Y = e[1] * x + e[5] * y + e[9] * z + e[13],
+            Z = e[2] * x + e[6] * y + e[10] * z + e[14];
+          ws[i] = X;
+          ws[i + 1] = Y;
+          ws[i + 2] = Z;
+          if (X < box[0]) box[0] = X;
+          if (Y < box[1]) box[1] = Y;
+          if (Z < box[2]) box[2] = Z;
+          if (X > box[3]) box[3] = X;
+          if (Y > box[4]) box[4] = Y;
+          if (Z > box[5]) box[5] = Z;
+        }
+        const le = H.edges,
+          we = new Float64Array(le.length);
+        for (let i = 0; i < le.length; i += 3) {
+          const x = le[i],
+            y = le[i + 1],
+            z = le[i + 2];
+          we[i] = e[0] * x + e[4] * y + e[8] * z + e[12];
+          we[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+          we[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        }
+        // Local plane distance times kf = distance in world units (the mesh is non-uniformly scaled).
+        const pl = H.planes,
+          sx = p.size.x,
+          sy = p.size.y,
+          sz = p.size.z,
+          kf = new Float64Array(pl.length / 4);
+        for (let k = 0; k < kf.length; k++)
+          kf[k] =
+            1 /
+            Math.hypot(pl[4 * k] / sx, pl[4 * k + 1] / sy, pl[4 * k + 2] / sz);
+        return (p._h = { inv, ws, we, planes: pl, kf, box });
+      }
+      /** Is world point (x,y,z) inside hull `h` shrunk by `grow` world units (negative grow = must be deeper inside)? */
+      function insideHull(h, x, y, z, grow) {
+        const e = h.inv,
+          pl = h.planes,
+          kf = h.kf;
+        const lx = e[0] * x + e[4] * y + e[8] * z + e[12],
+          ly = e[1] * x + e[5] * y + e[9] * z + e[13],
+          lz = e[2] * x + e[6] * y + e[10] * z + e[14];
+        for (let k = 0, i = 0; k < pl.length; k += 4, i++)
+          if (
+            (pl[k] * lx + pl[k + 1] * ly + pl[k + 2] * lz - pl[k + 3]) *
+              kf[i] >=
+            grow
+          )
+            return false;
+        return true;
+      }
+      /**
+       * Exact convex test. Clip segment p->q against hull `h` (inflated by `grow`); true if part of it lies inside, with the
+       * overlapping parameter range left in `iv`. Two convex solids overlap exactly when an edge of one passes through the other.
+       */
+      function clipSegment(h, p, q, grow, iv) {
+        const e = h.inv,
+          pl = h.planes,
+          kf = h.kf;
+        const ax = e[0] * p[0] + e[4] * p[1] + e[8] * p[2] + e[12],
+          ay = e[1] * p[0] + e[5] * p[1] + e[9] * p[2] + e[13],
+          az = e[2] * p[0] + e[6] * p[1] + e[10] * p[2] + e[14];
+        const bx = e[0] * q[0] + e[4] * q[1] + e[8] * q[2] + e[12],
+          by = e[1] * q[0] + e[5] * q[1] + e[9] * q[2] + e[13],
+          bz = e[2] * q[0] + e[6] * q[1] + e[10] * q[2] + e[14];
+        let t0 = 0,
+          t1 = 1;
+        for (let k = 0, i = 0; k < pl.length; k += 4, i++) {
+          const s0 =
+            (pl[k] * ax + pl[k + 1] * ay + pl[k + 2] * az - pl[k + 3]) * kf[i] -
+            grow;
+          const s1 =
+            (pl[k] * bx + pl[k + 1] * by + pl[k + 2] * bz - pl[k + 3]) * kf[i] -
+            grow;
+          if (s0 >= 0 && s1 >= 0) return false; // wholly outside this face
+          if (s0 >= 0) {
+            const t = s0 / (s0 - s1);
+            if (t > t0) t0 = t;
+          } else if (s1 >= 0) {
+            const t = s0 / (s0 - s1);
+            if (t < t1) t1 = t;
+          }
+          if (t0 > t1) return false;
+        }
+        iv[0] = t0;
+        iv[1] = t1;
+        return true;
+      }
+      /** Does any edge of `a` pass inside `b` (inflated by `grow`) somewhere other than buried in the body (`trunk`)? */
+      function hullReaches(a, b, trunk, grow) {
+        const we = prepHull(a).we,
+          hb = prepHull(b),
+          iv = [0, 0],
+          tv = [0, 0],
+          P = [0, 0, 0],
+          Q = [0, 0, 0];
+        for (let i = 0; i < we.length; i += 6) {
+          P[0] = we[i];
+          P[1] = we[i + 1];
+          P[2] = we[i + 2];
+          Q[0] = we[i + 3];
+          Q[1] = we[i + 4];
+          Q[2] = we[i + 5];
+          if (!clipSegment(hb, P, Q, grow, iv)) continue;
+          // Take away the stretch of that overlap which sits inside the body; anything left is a real contact.
+          const cut = [];
+          for (const t of trunk)
+            if (clipSegment(prepHull(t), P, Q, 0, tv)) cut.push([tv[0], tv[1]]);
+          cut.sort((m, n) => m[0] - n[0]);
+          let at = iv[0];
+          for (const [c0, c1] of cut) {
+            if (c0 > at + 1e-6) break;
+            at = Math.max(at, c1);
+          }
+          if (at < iv[1] - 1e-6) return true;
+        }
+        return false;
+      }
+      /** Do two groups of parts touch (or come within `grow` of each other) anywhere outside the body? */
+      function groupsTouch(A, B, trunk, grow) {
+        for (const a of A) {
+          const ba = prepHull(a).box;
+          for (const b of B) {
+            const bb = prepHull(b).box;
+            if (
+              ba[0] > bb[3] + grow ||
+              bb[0] > ba[3] + grow ||
+              ba[1] > bb[4] + grow ||
+              bb[1] > ba[4] + grow ||
+              ba[2] > bb[5] + grow ||
+              bb[2] > ba[5] + grow
+            )
+              continue;
+            if (
+              hullReaches(a, b, trunk, grow) ||
+              hullReaches(b, a, trunk, grow)
+            )
+              return true;
+          }
+        }
+        return false;
+      }
+      /** Exact lowest world Y of a set of parts. */
+      function partsMinY(parts) {
+        let y = Infinity;
+        for (const p of parts) y = Math.min(y, prepHull(p).box[1]);
+        return y;
+      }
+
+      /* ------------------------------------------------------------------ *
+       *  Part: one primitive in the creature, with helpers for attaching things to it
+       * ------------------------------------------------------------------ */
+      class Part {
+        constructor(shape, size, center, quat, role, mesh) {
+          this.shape = shape;
+          this.def = SHAPE_DEFS[shape];
+          this.size = size.clone();
+          this.center = center.clone();
+          this.quat = quat.clone();
+          this.role = role;
+          this.mesh = mesh;
+          this.parent = null; // the part this one is joined to
+          this._h = null;
+        }
+        get F() {
+          return Z_AXIS.clone().applyQuaternion(this.quat);
+        } // local +Z (toward the head for torso segments)
+        get D() {
+          return UP.clone().applyQuaternion(this.quat);
+        } // local +Y (dorsal for torso segments)
+        get S() {
+          return X_AXIS.clone().applyQuaternion(this.quat);
+        } // local +X
+        moveTo(c) {
+          this.center.copy(c);
+          this.mesh.position.copy(c);
+          this.mesh.updateMatrixWorld(true);
+          this._h = null;
+        }
+
+        /** Exact outer surface point along `dir` from the centre (raycast against the real mesh). */
+        hit(dir, offset = null, inset = 0) {
+          const d = dir.clone().normalize();
+          const c = this.center.clone();
+          if (offset) c.add(offset);
+          const origin = c
+            .clone()
+            .addScaledVector(d, this.size.length() * 4 + 5);
+          RAY.set(origin, d.clone().negate());
+          const hits = RAY.intersectObject(this.mesh, false);
+          const p = hits.length
+            ? hits[0].point.clone()
+            : c
+                .clone()
+                .addScaledVector(
+                  d,
+                  ellipsoidDist(this.size, this.quat, d, this.def.inscribed),
+                );
+          return p.addScaledVector(d, -inset);
+        }
+      }
+
+      /* ------------------------------------------------------------------ *
+       *  Creature types (data-driven profiles wrapped in a small class)
+       * ------------------------------------------------------------------ */
+      const DIMS = {
+        horizontal: { w: [0.8, 1.05], h: [0.7, 0.95], l: [1.05, 1.5] },
+        upright: { w: [0.7, 0.95], h: [0.55, 0.8], l: [1.0, 1.45] },
+      };
+      const BASE_PROFILE = {
+        posture: "upright",
+        blob: false,
+        serpentine: false,
+        even: false,
+        base: ALL_BASE, // primitives this type may use at all
+        neck: 0.5,
+        neckSegs: [1, 3],
+        torso: 1,
+        torsoSegs: [1, 2],
+        mixedShapes: 0,
+        torsoDims: null,
+        bend: { pitch: 0.14, yaw: 0.1 },
+        wing: 0, // chance of wings (the Wings setting can force them on or off)
+        legs: [0, 0],
+        legsPerSeg: null,
+        arms: [0, 0],
+        armChance: 1,
+        limbSegs: [1, 2],
+        legEnds: ["none", "claw", "foot"],
+        armEnds: ["none", "claw", "hand"],
+        tail: 0.5,
+        tailSegs: [1, 4],
+        tailEnds: ["none", "ball", "fin", "spike"],
+        tailStyles: ["straight", "droop", "upswept", "curl", "flat"],
+        eyes: [2, 2],
+        eyestalk: 0,
+        ears: [0, 2],
+        headAdorn: ["none"],
+        neckAdorn: ["none"],
+        protrusions: ["none"],
+        sizeBias: 0, // lore only: tilts the random Size toward larger (+) or smaller (-)
+      };
+
+      class CreatureType {
+        constructor(id, label, overrides) {
+          this.id = id;
+          this.label = label;
+          this.profile = Object.assign({}, BASE_PROFILE, overrides);
+        }
+      }
+
+      const TYPE_LIST = [
+        new CreatureType("aberration", "Aberration", {
+          posture: "either",
+          neck: 0.5,
+          neckSegs: [1, 4],
+          torso: 0.9,
+          torsoSegs: [1, 6],
+          mixedShapes: 0.5,
+          legs: [0, 8],
+          arms: [0, 6],
+          tail: 0.5,
+          tailSegs: [1, 6],
+          eyes: [1, 6],
+          eyestalk: 0.4,
+          ears: [0, 4],
+          legEnds: ["none", "claw", "foot", "hand"],
+          armEnds: ["none", "claw", "foot", "hand"],
+          headAdorn: ["none", "horns", "spikes", "antlers"],
+          neckAdorn: ["none", "bump", "fin", "mane", "spike"],
+          protrusions: ["none", "bump", "fin", "plate", "spike"],
+          wing: 0.3,
+          bend: { pitch: 0.3, yaw: 0.3 },
+        }),
+        new CreatureType("animal", "Animal", {
+          posture: "horizontal",
+          neck: 0.6,
+          neckSegs: [1, 3],
+          torsoSegs: [1, 3],
+          legs: [2, 8],
+          even: true,
+          tail: 0.75,
+          tailSegs: [1, 4],
+          tailEnds: ["none", "none", "ball", "fin"],
+          ears: [0, 2],
+          headAdorn: ["none", "none", "horns", "antlers", "spikes"],
+          protrusions: ["none", "none", "bump", "plate", "fin"],
+          wing: 0.2,
+        }),
+        new CreatureType("aquan", "Aquan", {
+          posture: "horizontal",
+          neck: 0,
+          torsoSegs: [2, 4],
+          tail: 1,
+          tailSegs: [2, 5],
+          tailEnds: ["fin", "fin", "fin", "spike"],
+          tailStyles: ["straight", "upswept", "flat"],
+          ears: [0, 0],
+          headAdorn: ["none", "none", "spikes"],
+          protrusions: ["fin", "fin", "fin", "spike", "plate", "bump"],
+          torsoDims: { w: [0.55, 0.8], h: [0.6, 0.9], l: [1.2, 1.7] },
+          bend: { pitch: 0.08, yaw: 0.2 },
+        }),
+        new CreatureType("biped", "Biped", {
+          posture: "upright",
+          even: true,
+          neck: 0.6,
+          neckSegs: [1, 2],
+          torsoSegs: [1, 2],
+          arms: [2, 4],
+          armChance: 0.85,
+          legs: [2, 2],
+          tail: 0.4,
+          tailEnds: ["none", "spike", "ball"],
+          headAdorn: ["none", "none", "horns", "spikes", "antlers"],
+          protrusions: ["none", "none", "bump", "plate", "spike"],
+          wing: 0.2,
+        }),
+        new CreatureType("blob", "Blob", {
+          posture: "horizontal",
+          blob: true,
+          neck: 0,
+          tail: 0,
+          torsoSegs: [2, 6],
+          torsoDims: { w: [0.8, 1.3], h: [0.8, 1.3], l: [0.8, 1.3] },
+          sizeBias: 0.3,
+        }),
+        new CreatureType("construct", "Construct", {
+          posture: "upright",
+          even: true,
+          base: CONSTRUCT_BASE,
+          neck: 0.5,
+          torsoSegs: [1, 3],
+          arms: [2, 4],
+          armChance: 0.85,
+          legs: [2, 2],
+          tail: 0.3,
+          eyes: [1, 2],
+          legEnds: ["none", "foot"],
+          armEnds: ["none", "hand"],
+          tailEnds: ["none", "ball", "fin"],
+          headAdorn: ["none", "none", "antlers"],
+          neckAdorn: ["none", "bump", "fin", "mane"],
+          protrusions: ["none", "plate", "fin", "bump"],
+          wing: 0.2,
+          sizeBias: 0.7,
+        }),
+        new CreatureType("dragon", "Dragon", {
+          posture: "horizontal",
+          even: true,
+          neck: 1,
+          neckSegs: [1, 4],
+          torsoSegs: [1, 3],
+          arms: [2, 2],
+          armChance: 0.35,
+          legs: [2, 4],
+          tail: 1,
+          tailSegs: [3, 6],
+          tailEnds: ["spike", "spike", "fin"],
+          tailStyles: ["straight", "droop", "upswept"],
+          headAdorn: ["horns", "horns", "spikes", "antlers"],
+          neckAdorn: ["spike", "spike", "fin", "mane", "bump"],
+          protrusions: ["none", "none", "spike", "plate", "bump"],
+          wing: 0.75,
+          sizeBias: 1.7,
+        }),
+        new CreatureType("hexaped", "Hexaped", {
+          posture: "horizontal",
+          even: true,
+          neck: 0.6,
+          torsoSegs: [1, 3],
+          arms: [2, 4],
+          armChance: 0.4,
+          legs: [6, 6],
+          tail: 0.5,
+          tailEnds: ["none", "ball", "fin"],
+          headAdorn: ["none", "none", "horns", "antlers", "spikes"],
+          protrusions: ["none", "none", "bump", "plate"],
+          wing: 0.2,
+          sizeBias: 0.3,
+        }),
+        new CreatureType("insectoid", "Insectoid", {
+          posture: "horizontal",
+          even: true,
+          neck: 0,
+          torsoSegs: [1, 3],
+          legsPerSeg: [2, 4],
+          limbSegs: [2, 2],
+          legEnds: ["none", "claw"],
+          tail: 0.3,
+          tailSegs: [1, 2],
+          eyes: [3, 8],
+          eyestalk: 0.5,
+          ears: [0, 2],
+          headAdorn: ["none", "none", "horns"],
+          protrusions: ["none", "none", "bump", "plate"],
+          wing: 0.4,
+          sizeBias: -0.9,
+        }),
+        new CreatureType("quadruped", "Quadruped", {
+          posture: "horizontal",
+          even: true,
+          neck: 0.6,
+          torsoSegs: [1, 3],
+          arms: [2, 4],
+          armChance: 0.5,
+          legs: [4, 4],
+          tail: 0.5,
+          tailEnds: ["none", "ball", "fin"],
+          headAdorn: ["none", "none", "horns", "antlers", "spikes"],
+          protrusions: ["none", "none", "bump", "plate"],
+          wing: 0.2,
+          sizeBias: 0.4,
+        }),
+        new CreatureType("serpentine", "Serpentine", {
+          posture: "horizontal",
+          serpentine: true,
+          neck: 0,
+          tail: 0.7,
+          tailSegs: [1, 5],
+          tailEnds: ["none", "ball", "fin", "spike"],
+          ears: [0, 2],
+          headAdorn: ["none", "horns", "spikes", "antlers"],
+          protrusions: ["none", "bump", "fin", "plate", "spike"],
+          torsoDims: { w: [0.5, 0.7], h: [0.5, 0.7], l: [0.9, 1.2] },
+          bend: { pitch: 0.1, yaw: 0.55 },
+          sizeBias: 0.5,
+        }),
+      ];
+      const TYPES = Object.fromEntries(TYPE_LIST.map((t) => [t.id, t]));
+      const RANDOM_POOL = TYPE_LIST.map((t) => t.id);
+
+      /* ------------------------------------------------------------------ *
+       *  Name generator. The name is a pure function of the creature's seed (nothing else feeds it).
+       *  Every word is at most 8 letters. 80% of names are one word, 20% are two hyphenated words ("Word-Word").
+       *  Each word has a 10% chance of an apostrophe. A word is two short English words run together
+       *  ("Cathair", 75%) or a made-up, pronounceable one ("Zukril", 25%).
+       * ------------------------------------------------------------------ */
+      class NameGenerator {
+        static syllable(rng, first) {
+          const onset =
+            first && rng.chance(0.2) ? "" : rng.pick(NameGenerator.ONSETS);
+          const coda = rng.chance(0.5) ? rng.pick(NameGenerator.CODAS) : "";
+          return onset + rng.pick(NameGenerator.VOWELS) + coda;
+        }
+        /** A made-up word: 1-3 syllables, never longer than MAX_LETTERS. Returns its syllables. */
+        static invent(rng, wantBreak) {
+          const target = wantBreak
+            ? rng.pick([2, 2, 3])
+            : rng.pick([1, 2, 2, 2, 3, 3]);
+          for (let attempt = 0; attempt < 12; attempt++) {
+            const syl = [];
+            let letters = 0;
+            for (let i = 0; i < target; i++) {
+              const s = NameGenerator.syllable(rng, i === 0);
+              if (letters + s.length > NameGenerator.MAX_LETTERS) break; // keep what fits
+              syl.push(s);
+              letters += s.length;
+            }
+            if (letters >= 3) return syl;
+          }
+          return ["kor", "ak"];
+        }
+        /** Two short English words joined: 6, 7 or 8 letters in all, so compounds are not all at the limit. */
+        static compound(rng) {
+          const byLen = NameGenerator.BY_LEN,
+            total = rng.pick([6, 7, 8]);
+          const l1 = rng.int(Math.max(3, total - 5), Math.min(5, total - 3));
+          const a = rng.pick(byLen[l1]);
+          let b = rng.pick(byLen[total - l1]);
+          if (b === a) b = rng.pick(byLen[total - l1]);
+          return [a, b];
+        }
+        static blocked(text) {
+          const t = text.toLowerCase().replace(/[^a-z]/g, "");
+          return NameGenerator.BLOCKED.some((b) => t.includes(b));
+        }
+        /** One word: its text and how it was made ('compound' or 'invented'). */
+        static makeWord(rng) {
+          for (let attempt = 0; attempt < 20; attempt++) {
+            const useWords = rng.chance(0.75),
+              apostrophe = rng.chance(0.1);
+            let parts = useWords ? NameGenerator.compound(rng) : null;
+            const kind = parts ? "compound" : "invented";
+            if (!parts) parts = NameGenerator.invent(rng, apostrophe);
+            let text = parts.join("");
+            if (apostrophe) {
+              // at the join / syllable break, or inside a single syllable
+              const at =
+                parts.length > 1
+                  ? parts[0].length
+                  : clamp(rng.int(1, text.length - 1), 1, text.length - 1);
+              text = text.slice(0, at) + "'" + text.slice(at);
+            }
+            if (NameGenerator.blocked(text)) continue;
+            return {
+              text: text.charAt(0).toUpperCase() + text.slice(1),
+              kind,
+              apostrophe,
+            };
+          }
+          return { text: "Korak", kind: "invented", apostrophe: false };
+        }
+        static generate(seed) {
+          const rng = new SeededRandom(seed); // the creature's own seed, so the name never depends on other settings
+          const n = rng.chance(0.8) ? 1 : 2;
+          const words = [];
+          for (let i = 0; i < n; i++) {
+            let w = NameGenerator.makeWord(rng);
+            if (i > 0 && w.text === words[0]) w = NameGenerator.makeWord(rng);
+            words.push(w.text);
+          }
+          return words.join("-");
+        }
+      }
+      NameGenerator.MAX_LETTERS = 8;
+      NameGenerator.ONSETS = [
+        "b",
+        "br",
+        "d",
+        "dr",
+        "f",
+        "g",
+        "gl",
+        "gr",
+        "h",
+        "j",
+        "k",
+        "kl",
+        "kr",
+        "l",
+        "m",
+        "n",
+        "p",
+        "pr",
+        "r",
+        "s",
+        "sk",
+        "sl",
+        "sn",
+        "st",
+        "t",
+        "th",
+        "tr",
+        "v",
+        "w",
+        "z",
+        "zh",
+        "sh",
+        "ch",
+        "qu",
+      ];
+      NameGenerator.VOWELS = [
+        "a",
+        "e",
+        "i",
+        "o",
+        "u",
+        "a",
+        "e",
+        "o",
+        "ae",
+        "ou",
+        "oo",
+        "ia",
+        "y",
+      ];
+      NameGenerator.CODAS = [
+        "n",
+        "r",
+        "x",
+        "k",
+        "th",
+        "sk",
+        "lm",
+        "rg",
+        "z",
+        "m",
+        "l",
+        "ng",
+      ];
+      // Short English words (3-5 letters) that read well when run together.
+      NameGenerator.WORDS = (
+        "ash air arc axe bane bark bat bay bear bee bell bird bite black blade blue bog bold bolt bone bow brand brook brow burn " +
+        "cat cast cave chain claw clay cliff cloud coal coin cold crow crown cup dark dart dash dawn deep deer dew dim dire dig doom dove drake dream drip " +
+        "dull dune dusk dust eel elk ember fade fall fang fast fate fell fern fin fire fish fist flame flint fly fog foot fox frog frost gale gem " +
+        "gill glen glow gnaw goat gold gray green grim grin grow gust hail hair hand hard haze hawk heart helm hide high hill hoof hook horn howl hunt ice " +
+        "iron isle jade jaw keen key kick lake lance lark leaf leap lick lion long lore loud lute lynx mace mad mane marsh mask mend mild mist moon moss " +
+        "moth mud myth nail newt night oak oath orb owl pact pale paw peak peck pelt pine pond purr quake rain ram rat red reed reef rend rift ring " +
+        "rip roam roar rock rook root rune rush rust sage sand scale sea seed shard sharp shell silt sing skin skull sky slate slay slow slug smoke snake " +
+        "snap snow soft song soot spear spell spin spine staff star steam sting stone storm sun surf swamp swan swift sword tail tall talon tear thin " +
+        "tide toad tome torch tree true tusk twist vale vast vine wail walk wand ward warm wasp wave web whip white wild wind wing wisp wise wolf wood worm yak"
+      ).split(" ");
+      NameGenerator.WORDS = Array.from(new Set(NameGenerator.WORDS));
+      NameGenerator.BY_LEN = { 3: [], 4: [], 5: [] };
+      for (const w of NameGenerator.WORDS)
+        NameGenerator.BY_LEN[w.length].push(w);
+      // Never let a generated name contain these.
+      NameGenerator.BLOCKED = [
+        "fuck",
+        "shit",
+        "cunt",
+        "penis",
+        "dick",
+        "cock",
+        "rape",
+        "slut",
+        "whore",
+        "nigg",
+        "fagg",
+        "anus",
+        "twat",
+        "piss",
+        "tits",
+        "cum",
+        "nazi",
+        "sex",
+      ];
+
+      /* ------------------------------------------------------------------ *
+       *  Lore sizes (d20 categories; Fine, Diminutive and Tiny are not used). Purely descriptive.
+       * ------------------------------------------------------------------ */
+      const SIZE_CATEGORIES = [
+        "Small",
+        "Medium",
+        "Large",
+        "Huge",
+        "Gargantuan",
+        "Colossal",
+      ];
+      const SIZE_WEIGHTS = [20, 28, 26, 14, 8, 4];
+      function pickSize(rng, bias) {
+        const w = SIZE_WEIGHTS.map(
+          (v, i) => v * Math.exp(bias * (i - 1.5) * 0.5),
+        );
+        let r = rng.next() * w.reduce((a, b) => a + b, 0);
+        for (let i = 0; i < w.length; i++) {
+          r -= w[i];
+          if (r <= 0) return SIZE_CATEGORIES[i];
+        }
+        return SIZE_CATEGORIES[SIZE_CATEGORIES.length - 1];
+      }
+
+      /* ------------------------------------------------------------------ *
+       *  Spec: every decision made before any geometry exists
+       * ------------------------------------------------------------------ */
+      const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+      class CreatureSpec {
+        constructor(fields) {
+          Object.assign(this, fields);
+        }
+        /** A copy with some fields changed. */
+        with(changes) {
+          return new CreatureSpec(Object.assign({}, this, changes));
+        }
+        describe() {
+          const l = [];
+          l.push(`Name: ${this.name}`);
+          l.push(
+            `Type: ${this.typeLabel}${this.randomized ? " (random pick)" : ""}`,
+          );
+          l.push(`Size: ${this.size}`);
+          l.push(`Posture: ${cap(this.posture)}`);
+          if (this.heads) {
+            l.push(
+              `Heads: ${this.heads}  Eyes each: ${this.eyes}${this.eyes && this.eyestalk ? " (on stalks)" : ""}  Ears each: ${this.ears}`,
+            );
+            l.push(`Head adornment: ${cap(this.headAdorn)}`);
+          }
+          l.push(
+            `Neck: ${this.neck ? this.neckSegs + (this.neckSegs === 1 ? " segment" : " segments") + ", " + this.neckAdorn : "none"}`,
+          );
+          l.push(
+            `Torso: ${this.hasTorso ? this.torsoSegs + (this.torsoSegs === 1 ? " segment" : " segments") : "none"}   Protrusions: ${[...new Set(this.protrusionBySeg)].join("/")}`,
+          );
+          l.push(
+            `Legs: ${this.legs}${this.legs ? " (" + this.legEnd + ", " + this.legSegs + " seg)" : ""}`,
+          );
+          l.push(
+            `Arms: ${this.arms}${this.arms ? " (" + this.armEnd + ", " + this.armSegs + " seg)" : ""}`,
+          );
+          if (this.fitNote) l.push(this.fitNote);
+          l.push(
+            `Wings: ${this.wings ? "2 (" + this.wingSegs + (this.wingSegs === 1 ? " segment)" : " segments)") : "none"}`,
+          );
+          l.push(
+            `Tail: ${this.tail ? this.tailSegs + (this.tailSegs === 1 ? " segment" : " segments") + ", " + this.tailStyle + ", end: " + this.tailEnd : "none"}`,
+          );
+          return l;
+        }
+      }
+
+      function resolveSpec(opts, seed) {
+        const root = new SeededRandom(seed);
+        const R = (label) => root.fork("res." + label);
+        const isAuto = (k) => opts[k] === undefined || opts[k] === "auto";
+        const num = (k, auto) => (isAuto(k) ? auto : parseInt(opts[k], 10));
+        const flag = (k, prob, r) =>
+          isAuto(k) ? r.chance(prob) : opts[k] === "yes";
+        const irange = (r, [a, b], even) =>
+          even ? 2 * r.int(Math.ceil(a / 2), Math.floor(b / 2)) : r.int(a, b);
+
+        const typeId =
+          opts.type === "random" || !TYPES[opts.type]
+            ? R("type").pick(RANDOM_POOL)
+            : opts.type;
+        const p = TYPES[typeId].profile;
+        const posture =
+          p.posture === "either"
+            ? R("posture").pick(["upright", "horizontal"])
+            : p.posture;
+        const blob = p.blob;
+
+        // What this type may build at all (Constructs lose cones, tetrahedra, dodecahedra and spheres...).
+        const can = (role) => PAL[role].some((s) => p.base.includes(baseOf(s)));
+        const usable = {
+          none: true,
+          horns: can("horn"),
+          spikes: can("horn"),
+          spike: can("horn"),
+          antlers: can("antler"),
+          bump: can("bump"),
+          fin: can("fin"),
+          mane: can("mane"),
+          plate: can("plate"),
+          ball: can("ball"),
+          claw: can("claw"),
+          hand: can("hand"),
+          foot: can("foot"),
+        };
+        const ok = (list) => {
+          const l = list.filter((v) => usable[v]);
+          return l.length ? l : ["none"];
+        };
+        const choice = (k, list, r) => {
+          const l = ok(list);
+          if (isAuto(k)) return r.pick(l);
+          return usable[opts[k]] ? opts[k] : "none";
+        };
+
+        const heads = blob
+          ? 0
+          : clamp(parseInt(opts.heads || "1", 10) || 1, 1, 4);
+        const hasTorso = blob ? true : flag("torso", p.torso, R("torso"));
+        const neck =
+          !blob && hasTorso && can("neck") && flag("neck", p.neck, R("neck"));
+        const neckSegs = num("neckSegments", irange(R("neckSegs"), p.neckSegs));
+
+        let torsoSegs = 0,
+          groupSize = 1;
+        if (hasTorso) {
+          if (p.serpentine) {
+            const gs = R("groupSize").int(1, 4),
+              gc = R("groupCount").int(1, 4);
+            groupSize = gs;
+            torsoSegs = num("torsoSegments", gs * gc);
+          } else {
+            torsoSegs = num(
+              "torsoSegments",
+              irange(R("torsoSegs"), p.torsoSegs),
+            );
+          }
+          if (blob) torsoSegs = Math.max(2, torsoSegs); // Blobs never have a single segment
+        }
+
+        const autoCount = (label, range, even, chance) => {
+          const r = R(label);
+          return r.chance(chance) ? irange(r, range, even) : 0;
+        };
+        const legs = blob
+          ? 0
+          : num(
+              "legs",
+              p.legsPerSeg
+                ? irange(R("legs"), p.legsPerSeg, true) * Math.max(torsoSegs, 1)
+                : irange(R("legs"), p.legs, p.even),
+            );
+        const arms = blob
+          ? 0
+          : num("arms", autoCount("arms", p.arms, p.even, p.armChance));
+        const legSegs = num("limbSegments", irange(R("legSegs"), p.limbSegs));
+        const armSegs = num("limbSegments", irange(R("armSegs"), p.limbSegs));
+        const legEnd = isAuto("terminus")
+          ? R("legEnd").pick(ok(p.legEnds))
+          : usable[opts.terminus]
+            ? opts.terminus
+            : "none";
+        const armEnd = isAuto("terminus")
+          ? R("armEnd").pick(ok(p.armEnds))
+          : usable[opts.terminus]
+            ? opts.terminus
+            : "none";
+
+        const eyes =
+          blob || !can("eye") ? 0 : num("eyes", irange(R("eyes"), p.eyes));
+        const eyestalk =
+          !blob &&
+          eyes > 0 &&
+          can("eyestalk") &&
+          flag("eyestalks", p.eyestalk, R("eyestalk"));
+        const ears =
+          blob || !can("ear") ? 0 : num("ears", irange(R("ears"), p.ears));
+        const headAdorn = blob
+          ? "none"
+          : choice("headAdorn", p.headAdorn, R("headAdorn"));
+        const neckAdorn = blob
+          ? "none"
+          : choice("neckAdorn", p.neckAdorn, R("neckAdorn"));
+
+        const nSeg = Math.max(torsoSegs, 1);
+        const protrusionBySeg = [];
+        for (let i = 0; i < nSeg; i++) {
+          let v;
+          if (blob) v = "none";
+          else if (!isAuto("protrusion"))
+            v = usable[opts.protrusion] ? opts.protrusion : "none";
+          else if (p.serpentine)
+            v = R("prot." + Math.floor(i / groupSize)).pick(ok(p.protrusions));
+          else v = R("prot").pick(ok(p.protrusions));
+          protrusionBySeg.push(v);
+        }
+
+        const wings = !blob && can("wing") && flag("wings", p.wing, R("wings"));
+        const wingSegs = num("wingSegments", R("wingSegs").int(1, 3));
+
+        const tail = !blob && can("tail") && flag("tail", p.tail, R("tail"));
+        const tailSegs = num("tailSegments", irange(R("tailSegs"), p.tailSegs));
+        const tailEnd = choice("tailEnd", p.tailEnds, R("tailEnd"));
+        const tailStyle = R("tailStyle").pick(p.tailStyles);
+
+        return new CreatureSpec({
+          typeId,
+          typeLabel: TYPES[typeId].label,
+          randomized: opts.type === "random" || !TYPES[opts.type],
+          name: NameGenerator.generate(seed),
+          size: pickSize(R("size"), p.sizeBias),
+          posture,
+          blob,
+          serpentine: p.serpentine,
+          allowed: p.base,
+          heads,
+          hasTorso,
+          neck,
+          neckSegs,
+          torsoSegs,
+          groupSize,
+          torsoMixed: R("mixed").chance(p.mixedShapes),
+          torsoDims: p.torsoDims || DIMS[posture],
+          bend: p.bend,
+          legs,
+          legSegs,
+          legEnd,
+          arms,
+          armSegs,
+          armEnd,
+          eyes,
+          eyestalk,
+          ears,
+          headAdorn,
+          neckAdorn,
+          protrusionBySeg,
+          wings,
+          wingSegs,
+          tail,
+          tailSegs,
+          tailEnd,
+          tailStyle,
+        });
+      }
+
+      /* ------------------------------------------------------------------ *
+       *  Colour / materials
+       * ------------------------------------------------------------------ */
+      class Palette {
+        constructor(rng) {
+          const hue = rng.next(),
+            sat = rng.range(0.4, 0.8);
+          this.colors = {
+            body: new THREE.Color().setHSL(hue, sat, rng.range(0.38, 0.55)),
+            limb: new THREE.Color().setHSL(
+              (hue + rng.range(-0.06, 0.06) + 1) % 1,
+              sat * 0.9,
+              rng.range(0.3, 0.45),
+            ),
+            accent: new THREE.Color().setHSL(
+              (hue + rng.range(0.3, 0.55)) % 1,
+              rng.range(0.5, 0.9),
+              rng.range(0.5, 0.65),
+            ),
+            eye: new THREE.Color(
+              rng.pick([0xfff6d0, 0xffffff, 0xffe066, 0xff6b6b, 0x9ef0ff]),
+            ),
+          };
+        }
+        createMaterials() {
+          const m = {};
+          for (const k of Object.keys(this.colors)) {
+            m[k] = new THREE.MeshStandardMaterial({
+              color: this.colors[k],
+              flatShading: true,
+              roughness: 0.75,
+              metalness: 0.05,
+            });
+          }
+          return m;
+        }
+      }
+
+      /* ------------------------------------------------------------------ *
+       *  Builders. CreatureBuilder is the context; each BodyPartBuilder owns one concern.
+       * ------------------------------------------------------------------ */
+      /** Rows of limbs get thinner as they get more numerous, so crowded bodies still have room. */
+      const limbCrowd = (rows) => clamp(2.2 / rows, 0.55, 1);
+
+      class CreatureBuilder {
+        /** `stretch` (>= 1) lengthens the body fore-and-aft so crowded limbs can stand apart (see buildCreature). */
+        constructor(spec, seed, stretch = 1, thin = 1) {
+          this.spec = spec;
+          this.seed = seed;
+          this.stretch = stretch;
+          this.thin = thin; // < 1 slims every limb: the last resort when a very crowded body cannot be spread any further
+          this.allowed = new Set(spec.allowed);
+          this.rng = new SeededRandom(seed);
+          this.group = new THREE.Group();
+          this.parts = [];
+          this.trunk = []; // torso segments, front (head end) first; or [rootHead] if there is no torso
+          this.heads = []; // Part[]
+          this.headDims = new V3(1, 1, 1);
+          this.refDims = null; // natural (unstretched) size of the first torso segment: heads and limbs scale off this
+          this.legParts = []; // legs, feet and leg claws: they define ground level
+          this.ground = -Infinity;
+          this.contacts = 0; // limbs that could not be separated from a neighbour (should stay 0)
+          this.materials = new Palette(
+            this.rng.fork("palette"),
+          ).createMaterials();
+        }
+
+        get ref() {
+          if (this.refDims) return this.refDims;
+          const s = this.trunk[0].size;
+          return { W: s.x, H: s.y, L: s.z };
+        }
+
+        /** Primitives this creature may use for a role (the specification's lists, narrowed by creature type). */
+        shapes(role) {
+          return PAL[role].filter((s) => this.allowed.has(baseOf(s)));
+        }
+        pick(role, rng) {
+          const l = this.shapes(role);
+          return l.length ? rng.pick(l) : null;
+        }
+
+        mark() {
+          return this.parts.length;
+        }
+        /** Remove every part added after `n` (used to retry a feature with different settings). */
+        rollback(n) {
+          while (this.parts.length > n)
+            this.group.remove(this.parts.pop().mesh);
+          this.legParts = this.legParts.filter((p) => this.parts.includes(p));
+        }
+        partsSince(n) {
+          return this.parts.slice(n);
+        }
+        /** Far end of a part built with place()/limb(): follow-on parts start from the real (possibly welded) position. */
+        tip(part) {
+          return part.center
+            .clone()
+            .addScaledVector(part.D, part.size.y * part.def.yTip);
+        }
+
+        /** Ground level applies to everything but Aquans, and only when the creature stands on something. */
+        setGround() {
+          this.ground =
+            this.spec.typeId === "aquan" || !this.legParts.length
+              ? -Infinity
+              : partsMinY(this.legParts);
+        }
+        /** True when none of `parts` dips below the feet. */
+        aboveGround(parts) {
+          return (
+            this.ground === -Infinity || partsMinY(parts) >= this.ground - 1e-4
+          );
+        }
+
+        add(shape, size, center, quat, role, matKey, parent = null) {
+          const sz = size.clone().max(new V3(0.02, 0.02, 0.02));
+          const mesh = new THREE.Mesh(
+            ShapeLibrary.get(shape),
+            this.materials[matKey],
+          );
+          mesh.scale.copy(sz);
+          mesh.position.copy(center);
+          mesh.quaternion.copy(quat);
+          this.group.add(mesh);
+          mesh.updateMatrixWorld(true);
+          const part = new Part(shape, sz, center, quat, role, mesh);
+          part.parent = parent;
+          if (parent) this.weld(part, parent);
+          this.parts.push(part);
+          return part;
+        }
+
+        /** Guarantee the child sinks into its parent by at least 5% of the smaller part's extent along the line joining their centres. */
+        weld(part, parent) {
+          const to = parent.center.clone().sub(part.center);
+          const dist = to.length();
+          if (dist < 1e-6) return;
+          const dir = to.divideScalar(dist); // child -> parent
+          const rc = part.hit(dir).distanceTo(part.center);
+          const rp = parent.hit(dir.clone().negate()).distanceTo(parent.center);
+          const extent = 2 * Math.min(rc, rp),
+            need = 0.05 * extent,
+            depth = rc + rp - dist;
+          if (depth < need)
+            part.moveTo(
+              part.center
+                .clone()
+                .addScaledVector(dir, Math.min(need - depth, 2.5 * extent)),
+            );
+        }
+
+        /** Place a primitive with its base at `start`, axis along `dir` (local +Y). zRef frames its local Z. */
+        place(
+          shape,
+          start,
+          dir,
+          size,
+          role,
+          matKey,
+          zRef = null,
+          parent = null,
+        ) {
+          const def = SHAPE_DEFS[shape];
+          const y = dir.clone().normalize();
+          let q;
+          if (zRef) {
+            const z = zRef.clone().addScaledVector(y, -zRef.dot(y));
+            if (z.lengthSq() < 1e-6) {
+              const alt = Math.abs(y.x) < 0.9 ? X_AXIS : Z_AXIS;
+              z.copy(alt).addScaledVector(y, -y.dot(alt));
+            }
+            z.normalize();
+            const x = y.clone().cross(z);
+            q = new Q().setFromRotationMatrix(
+              new THREE.Matrix4().makeBasis(x, y, z),
+            );
+          } else {
+            q = new Q().setFromUnitVectors(UP, y);
+          }
+          const center = start.clone().addScaledVector(y, size.y * def.yBase);
+          return this.add(shape, size, center, q, role, matKey, parent);
+        }
+
+        /** A limb-like segment of a given overall length from `start` along `dir`. */
+        limb(
+          shape,
+          start,
+          dir,
+          length,
+          thick,
+          role,
+          matKey,
+          flatten = 1,
+          parent = null,
+        ) {
+          const def = SHAPE_DEFS[shape];
+          const size = new V3(
+            thick,
+            length / (def.yBase + def.yTip),
+            thick * flatten,
+          );
+          return this.place(
+            shape,
+            start,
+            dir,
+            size,
+            role,
+            matKey,
+            null,
+            parent,
+          );
+        }
+
+        /** A "squashed" primitive: thin along local X, `len` long along `dir`, `chord` wide along local Z (fins, wings, plates, mane). */
+        slab(shape, start, dir, len, thin, chord, role, matKey, zRef, parent) {
+          const def = SHAPE_DEFS[shape];
+          return this.place(
+            shape,
+            start,
+            dir,
+            new V3(thin, len / (def.yBase + def.yTip), chord),
+            role,
+            matKey,
+            zRef,
+            parent,
+          );
+        }
+
+        /** A rounded bump of radius r sunk into the surface at `pt` (capsules and cylinders stand up from it as stubs). */
+        nub(shape, pt, out, r, role, matKey, parent) {
+          if (shape === "capsule" || shape === "cylinder")
+            return this.limb(
+              shape,
+              pt.clone().addScaledVector(out, -r * 0.5),
+              out,
+              r * 1.8,
+              r * 0.9,
+              role,
+              matKey,
+              1,
+              parent,
+            );
+          return this.add(
+            shape,
+            new V3(r, r, r),
+            pt.clone().addScaledVector(out, -r * 0.3),
+            new Q(),
+            role,
+            matKey,
+            parent,
+          );
+        }
+
+        chain(
+          shape,
+          start,
+          dirs,
+          lens,
+          thick,
+          role,
+          matKey,
+          parent,
+          taper = 0.82,
+          overlap = 0.22,
+        ) {
+          let s = start.clone(),
+            t = thick,
+            par = parent,
+            last = null;
+          const parts = [];
+          for (let i = 0; i < dirs.length; i++) {
+            const p = this.limb(
+              shape,
+              s,
+              dirs[i],
+              lens[i],
+              t,
+              role,
+              matKey,
+              1,
+              par,
+            );
+            parts.push(p);
+            par = p;
+            last = { dir: dirs[i], thick: t };
+            if (i < dirs.length - 1) {
+              s = this.tip(p).addScaledVector(dirs[i], -lens[i] * overlap);
+              t *= taper;
+            }
+          }
+          return {
+            parts,
+            end: this.tip(parts[parts.length - 1]),
+            dir: last.dir,
+            thick: last.thick,
+          };
+        }
+
+        build() {
+          const pipeline = [
+            new TorsoBuilder(this),
+            new HeadBuilder(this),
+            new HeadFeatureBuilder(this),
+            new LimbBuilder(this),
+            new ProtrusionBuilder(this),
+            new TailBuilder(this),
+          ];
+          for (const b of pipeline) {
+            b.build();
+            if (b instanceof LimbBuilder) this.setGround(); // feet are down: tails and wings must stay above them
+          }
+          return new Creature(this);
+        }
+      }
+
+      class BodyPartBuilder {
+        constructor(ctx) {
+          this.ctx = ctx;
+        }
+        build() {
+          throw new Error("not implemented");
+        }
+      }
+
+      /* ---- Torso ------------------------------------------------------- */
+      class TorsoBuilder extends BodyPartBuilder {
+        build() {
+          const c = this.ctx,
+            s = c.spec;
+          if (!s.hasTorso) return;
+          const rng = c.rng.fork("torso");
+          const d = s.torsoDims;
+          const base = new V3(
+            rng.range(...d.w),
+            rng.range(...d.h),
+            rng.range(...d.l),
+          );
+          c.refDims = { W: base.x, H: base.y, L: base.z };
+          const upright = s.posture === "upright";
+
+          if (!s.blob) {
+            // Give the limbs room: stretch the body so rows of legs/arms can stand apart (feet are about 3 limb-widths wide).
+            const rows = Math.ceil(
+              (upright ? s.legs : Math.max(s.legs, s.arms)) / 2,
+            );
+            if (rows > 1) {
+              const thick = 0.3 * Math.min(base.x, base.y) * limbCrowd(rows);
+              const needed = (rows - 1) * 3.4 * thick;
+              const avail =
+                (upright ? 2 * base.y : 2 * base.z * s.torsoSegs * 0.85) * 0.76;
+              const k = clamp(needed / avail, 1, 2.4);
+              if (upright) {
+                base.y *= k;
+                base.z *= 1 + (k - 1) * 0.5;
+              } else base.z *= k;
+            }
+            // Reactive stretch (buildCreature): limbs that splaying could not separate. Z = fore-aft in world space.
+            if (c.stretch > 1) {
+              if (upright) {
+                base.y *= c.stretch;
+                base.z *= 1 + (c.stretch - 1) * 0.6;
+              } // upright: local Y is depth (world -Z)
+              else base.z *= c.stretch;
+            }
+          }
+
+          const baseShape = c.pick("torso", rng);
+          const quat = upright
+            ? new Q().setFromAxisAngle(X_AXIS, -Math.PI / 2)
+            : new Q();
+          const pos = new V3();
+          const phase = rng.range(0, Math.PI * 2);
+          const blobDir = new V3(
+            rng.range(-1, 1),
+            rng.range(-0.4, 0.4),
+            rng.range(-1, 1),
+          ).normalize();
+          let scale = 1,
+            prev = null;
+
+          for (let i = 0; i < s.torsoSegs; i++) {
+            const shape = s.torsoMixed ? c.pick("torso", rng) : baseShape;
+            if (i > 0) scale *= rng.range(0.82, 1.0);
+            const size = base.clone().multiplyScalar(scale);
+
+            if (s.blob) {
+              size.multiply(
+                new V3(
+                  rng.range(0.85, 1.15),
+                  rng.range(0.85, 1.15),
+                  rng.range(0.85, 1.15),
+                ),
+              );
+              quat.setFromEuler(
+                new THREE.Euler(
+                  rng.range(0, 6.28),
+                  rng.range(0, 6.28),
+                  rng.range(0, 6.28),
+                ),
+              );
+              blobDir
+                .add(
+                  new V3(
+                    rng.range(-0.4, 0.4),
+                    rng.range(-0.3, 0.3),
+                    rng.range(-0.4, 0.4),
+                  ),
+                )
+                .normalize();
+            } else if (i > 0) {
+              const pitch = rng.range(-1, 1) * s.bend.pitch;
+              const yaw = s.serpentine
+                ? Math.sin(i * 1.15 + phase) * s.bend.yaw
+                : rng.range(-1, 1) * s.bend.yaw;
+              quat
+                .multiply(new Q().setFromAxisAngle(X_AXIS, pitch))
+                .multiply(new Q().setFromAxisAngle(UP, yaw));
+            }
+
+            if (prev) {
+              let dir, gap;
+              if (s.blob) {
+                dir = blobDir;
+                const m1 = (prev.size.x + prev.size.y + prev.size.z) / 3,
+                  m2 = (size.x + size.y + size.z) / 3;
+                gap = 0.72 * (m1 + m2);
+              } else {
+                dir = new V3(0, 0, -1).applyQuaternion(quat); // toward the tail
+                gap =
+                  0.78 *
+                  (prev.size.z * prev.def.outer +
+                    size.z * SHAPE_DEFS[shape].outer);
+              }
+              pos.addScaledVector(dir, gap);
+            }
+            prev = c.add(shape, size, pos, quat, "torso", "body", prev);
+            pos.copy(prev.center); // carry on from where the segment really ended up (it may have been welded closer)
+            c.trunk.push(prev);
+          }
+        }
+      }
+
+      /* ---- Neck (used by HeadBuilder, one neck per head) ------------------ */
+      class NeckBuilder extends BodyPartBuilder {
+        constructor(ctx, rng, headDims) {
+          super(ctx);
+          const horizontal = ctx.spec.posture === "horizontal";
+          this.horizontal = horizontal;
+          this.p0 = horizontal ? rng.range(0.6, 1.1) : rng.range(1.2, 1.4);
+          this.p1 = horizontal ? rng.range(0.1, 0.5) : rng.range(1.05, 1.35);
+          this.shape = ctx.pick("neck", rng);
+          const minDim = Math.min(headDims.x, headDims.y, headDims.z);
+          this.len = minDim * rng.range(0.9, 1.5);
+          this.thick = minDim * rng.range(0.4, 0.65);
+          this.adornRng = rng.fork("adorn");
+        }
+        static dir(pitch, yaw) {
+          return new V3(
+            Math.sin(yaw) * Math.max(Math.cos(pitch), 0.5),
+            Math.sin(pitch),
+            Math.cos(yaw) * Math.cos(pitch),
+          ).normalize();
+        }
+        /** Builds all segments of one neck; returns where the head should start, the last direction and the last segment. */
+        build(base, theta) {
+          const c = this.ctx,
+            s = c.spec,
+            n = s.neckSegs;
+          let t = this.thick,
+            start = null,
+            dir = null,
+            headStart = null,
+            parent = base;
+          for (let j = 0; j < n; j++) {
+            const pitch = n > 1 ? lerp(this.p0, this.p1, j / (n - 1)) : this.p0;
+            dir = NeckBuilder.dir(pitch, theta * (1 + 0.35 * j));
+            if (j === 0) start = base.hit(dir, null, t * 0.9);
+            const part = c.limb(
+              this.shape,
+              start,
+              dir,
+              this.len,
+              t,
+              "neck",
+              "body",
+              1,
+              parent,
+            );
+            parent = part;
+            this.adorn(part, dir);
+            const end = c.tip(part);
+            if (j < n - 1) {
+              start = end.clone().addScaledVector(dir, -this.len * 0.22);
+              t *= 0.93;
+            } else
+              headStart = end.clone().addScaledVector(dir, -this.len * 0.2);
+          }
+          return { start: headStart, dir, last: parent };
+        }
+        adorn(part, dir) {
+          const c = this.ctx,
+            type = c.spec.neckAdorn;
+          if (type === "none") return;
+          const rng = this.adornRng;
+          let p = UP.clone().addScaledVector(dir, -dir.y);
+          if (p.lengthSq() < 0.05) p = new V3(0, 0, -1);
+          p.normalize();
+          const w = part.size.x,
+            L = this.len;
+
+          if (type === "bump") {
+            for (let i = 0, n = rng.int(1, 2); i < n; i++) {
+              const shape = c.pick("bump", rng);
+              const r = w * rng.range(0.45, 0.8);
+              const off = dir
+                .clone()
+                .multiplyScalar(rng.range(-0.25, 0.25) * L);
+              c.nub(shape, part.hit(p, off), p, r, "neckBump", "accent", part);
+            }
+          } else if (type === "fin") {
+            const shape = c.pick("fin", rng);
+            const h = L * rng.range(0.4, 0.7);
+            const start = part.hit(p).addScaledVector(p, -h * 0.3);
+            c.slab(
+              shape,
+              start,
+              p,
+              h,
+              Math.max(0.04, w * 0.14),
+              L * 0.3,
+              "neckFin",
+              "accent",
+              dir,
+              part,
+            );
+          } else if (type === "mane") {
+            const shape = c.pick("mane", rng);
+            const cnt = rng.int(2, 3);
+            for (let i = 0; i < cnt; i++) {
+              const off = dir
+                .clone()
+                .multiplyScalar((i - (cnt - 1) / 2) * L * 0.28);
+              const h = L * rng.range(0.3, 0.5);
+              const start = part.hit(p, off).addScaledVector(p, -h * 0.35);
+              c.slab(
+                shape,
+                start,
+                p,
+                h,
+                Math.max(0.03, w * 0.1),
+                L * 0.1,
+                "mane",
+                "accent",
+                dir,
+                part,
+              );
+            }
+          } else if (type === "spike") {
+            const shape = c.pick("horn", rng);
+            for (let i = 0, n = rng.int(1, 2); i < n; i++) {
+              const sd = p
+                .clone()
+                .addScaledVector(dir, rng.range(-0.3, 0.3))
+                .normalize();
+              const len = L * rng.range(0.35, 0.8);
+              const off = dir
+                .clone()
+                .multiplyScalar(rng.range(-0.25, 0.25) * L);
+              const start = part.hit(sd, off).addScaledVector(sd, -len * 0.25);
+              c.limb(
+                shape,
+                start,
+                sd,
+                len,
+                len * 0.28,
+                "neckSpike",
+                "accent",
+                1,
+                part,
+              );
+            }
+          }
+        }
+      }
+
+      /* ---- Heads + necks --------------------------------------------------- */
+      class HeadBuilder extends BodyPartBuilder {
+        build() {
+          const c = this.ctx,
+            s = c.spec;
+          if (s.heads < 1) return;
+          const rng = c.rng.fork("head");
+          const shape = c.pick("head", rng);
+          let hs;
+          if (s.hasTorso) {
+            const r = c.ref;
+            hs = ((0.52 * (r.W + r.H)) / 2) * rng.range(0.8, 1.25);
+          } else hs = rng.range(0.8, 1.1);
+          if (s.heads > 1) hs *= 0.8;
+          const dims = new V3(
+            rng.range(0.85, 1.2),
+            rng.range(0.85, 1.2),
+            rng.range(0.95, 1.5),
+          ).multiplyScalar(hs);
+          c.headDims = dims;
+          const bodyScale = s.hasTorso ? 1 : c.stretch; // with no torso the head is the body: stretch it fore-and-aft instead
+          const size = new V3(dims.x, dims.y, dims.z * bodyScale);
+          const quat = new Q();
+
+          const place = (start, dirHead, sz, parent) => {
+            const dist =
+              ellipsoidDist(sz, quat, dirHead, SHAPE_DEFS[shape].inscribed) *
+              0.8;
+            return c.add(
+              shape,
+              sz,
+              start.clone().addScaledVector(dirHead, dist),
+              quat,
+              "head",
+              "body",
+              parent,
+            );
+          };
+
+          const neckB = s.neck
+            ? new NeckBuilder(c, rng.fork("neck"), dims)
+            : null;
+          const n = s.heads,
+            spread = 0.6,
+            horizontal = s.posture === "horizontal";
+
+          for (let k = 0; k < n; k++) {
+            const theta = (k - (n - 1) / 2) * spread;
+            if (!s.hasTorso) {
+              if (k === 0) {
+                const root = c.add(shape, size, new V3(), quat, "head", "body");
+                c.trunk.push(root);
+                c.heads.push(root);
+              } else {
+                const side = k % 2 === 1 ? 1 : -1,
+                  row = Math.ceil(k / 2);
+                const dir = new V3(side, 0.25, 0.1 + row * 0.1).normalize();
+                const root = c.trunk[0];
+                c.heads.push(
+                  place(
+                    root.hit(dir),
+                    dir,
+                    size.clone().multiplyScalar(0.8),
+                    root,
+                  ),
+                );
+              }
+              continue;
+            }
+            const base = c.trunk[0];
+            let start,
+              dirLast,
+              parent = base;
+            if (neckB) {
+              const r = neckB.build(base, theta);
+              start = r.start;
+              dirLast = r.dir;
+              parent = r.last;
+            } else {
+              dirLast = NeckBuilder.dir(
+                horizontal ? rng.range(0.1, 0.45) : 1.25,
+                theta,
+              );
+              start = base.hit(dirLast);
+            }
+            const dirHead = horizontal
+              ? dirLast
+                  .clone()
+                  .multiplyScalar(0.6)
+                  .addScaledVector(Z_AXIS, 0.7)
+                  .normalize()
+              : dirLast.clone().addScaledVector(Z_AXIS, 0.15).normalize();
+            c.heads.push(place(start, dirHead, size, parent));
+          }
+        }
+      }
+
+      /* ---- Eyes, ears and head adornments ------------------------------------ */
+      class HeadFeatureBuilder extends BodyPartBuilder {
+        build() {
+          const c = this.ctx,
+            s = c.spec;
+          if (!c.heads.length) return;
+          const rng = c.rng.fork("face");
+          const minDim = Math.min(c.headDims.x, c.headDims.y, c.headDims.z);
+          this.minDim = minDim;
+          this.eyeR = clamp(
+            minDim *
+              rng.range(0.16, 0.26) *
+              clamp(1 - 0.05 * Math.max(0, s.eyes - 2), 0.55, 1),
+            0.04,
+            3,
+          );
+          this.eyeShape = c.pick("eye", rng);
+          this.stalkShape = c.pick("eyestalk", rng);
+          this.stalkLen = minDim * rng.range(0.7, 1.3);
+          this.earShape = c.pick("ear", rng);
+          this.earLen = minDim * rng.range(0.45, 0.9);
+          this.hornShape = c.pick("horn", rng);
+          this.hornLen = minDim * rng.range(0.55, 1.0);
+          this.hornCount = rng.int(1, 4);
+          c.heads.forEach((head, k) => {
+            this.eyes(head);
+            this.ears(head);
+            this.adorn(head, c.rng.fork("adorn." + k));
+          });
+        }
+
+        eyes(head) {
+          const c = this.ctx,
+            s = c.spec,
+            n = s.eyes;
+          if (!n || !this.eyeShape) return;
+          const rows = Math.ceil(n / 4);
+          let remaining = n;
+          for (let r = 0; r < rows; r++) {
+            const cnt = Math.ceil(remaining / (rows - r));
+            remaining -= cnt;
+            const eps = 0.28 + r * 0.5;
+            const delta = cnt === 1 ? 0 : Math.min(1.0, 2.0 / cnt);
+            for (let j = 0; j < cnt; j++) {
+              const phi = (j - (cnt - 1) / 2) * delta;
+              const dir = new V3(
+                Math.sin(phi) * Math.cos(eps),
+                Math.sin(eps),
+                Math.cos(phi) * Math.cos(eps),
+              ).normalize();
+              const R = this.eyeR;
+              let center,
+                parent = head;
+              if (s.eyestalk && this.stalkShape) {
+                const sd = new V3(dir.x * 1.5, dir.y + 0.35, dir.z).normalize();
+                const L = this.stalkLen;
+                const start = head.hit(sd).addScaledVector(sd, -L * 0.1);
+                // Rule: an eye is always wider than its stalk. A stalk's widest cross-section is under 1.9 x its radius
+                // parameter (a tetrahedron), and an eye's narrowest width is over 1.15 x R (an octahedron): 0.35 R keeps a safe margin.
+                const stalk = c.limb(
+                  this.stalkShape,
+                  start,
+                  sd,
+                  L,
+                  R * 0.35,
+                  "eyestalk",
+                  "accent",
+                  1,
+                  head,
+                );
+                center = c.tip(stalk).addScaledVector(sd, R * 0.3);
+                parent = stalk;
+              } else {
+                center = head.hit(dir).addScaledVector(dir, -R * 0.35);
+              }
+              c.add(
+                this.eyeShape,
+                new V3(R, R, R),
+                center,
+                new Q(),
+                "eye",
+                "eye",
+                parent,
+              );
+            }
+          }
+        }
+
+        ears(head) {
+          const c = this.ctx,
+            n = c.spec.ears;
+          if (!this.earShape) return;
+          for (let i = 0; i < n; i++) {
+            const side = i % 2 === 0 ? 1 : -1,
+              row = Math.floor(i / 2);
+            const pos = new V3(
+              side * 0.9,
+              0.35 + 0.2 * row,
+              -0.2 - 0.25 * row,
+            ).normalize();
+            const dir = new V3(side * 0.7, 0.7, -0.1 - 0.1 * row).normalize();
+            const L = this.earLen;
+            const start = head.hit(pos).addScaledVector(dir, -L * 0.2);
+            c.limb(
+              this.earShape,
+              start,
+              dir,
+              L,
+              L * 0.35,
+              "ear",
+              "accent",
+              0.4,
+              head,
+            );
+          }
+        }
+
+        adorn(head, rng) {
+          const c = this.ctx,
+            type = c.spec.headAdorn;
+          if (type === "none") return;
+          const m = this.minDim;
+          if ((type === "horns" || type === "spikes") && this.hornShape) {
+            const count = type === "horns" ? this.hornCount : rng.int(2, 7);
+            for (let i = 0; i < count; i++) {
+              let pos, dir, len;
+              if (type === "horns") {
+                const side = count === 1 ? 0 : i % 2 === 0 ? 1 : -1,
+                  row = Math.floor(i / 2);
+                pos = new V3(side * 0.45, 1, 0.1 - row * 0.45).normalize();
+                dir = new V3(side * 0.55, 1, 0.15 - row * 0.3).normalize();
+                len = this.hornLen; // horns: all equal
+              } else {
+                const t = count === 1 ? 0.3 : i / (count - 1);
+                const x = rng.range(-0.25, 0.25),
+                  z = lerp(0.5, -0.7, t);
+                pos = new V3(x, 1, z).normalize();
+                dir = new V3(x, 1, z - 0.35).normalize();
+                len = m * rng.range(0.25, 0.8); // spikes: vary
+              }
+              const start = head.hit(pos).addScaledVector(dir, -len * 0.2);
+              c.limb(
+                this.hornShape,
+                start,
+                dir,
+                len,
+                len * 0.28,
+                type === "horns" ? "horn" : "spike",
+                "accent",
+                1,
+                head,
+              );
+            }
+          } else if (type === "antlers") {
+            const pairs = rng.int(1, 2);
+            for (let p = 0; p < pairs; p++) {
+              for (const side of [1, -1]) {
+                const pos = new V3(
+                  side * (0.4 + 0.2 * p),
+                  1,
+                  -0.1 - 0.35 * p,
+                ).normalize();
+                const dir = new V3(side * 0.5, 1, -0.2).normalize();
+                const L = m * rng.range(0.9, 1.5);
+                const start = head.hit(pos).addScaledVector(dir, -L * 0.15);
+                this.antler(start, dir, L, L * 0.13, 3, side, rng, head);
+              }
+            }
+          }
+        }
+
+        /** A tree of capsules / cones / cylinders / tetrahedra: a beam plus branches that start on the beam's axis. */
+        antler(start, dir, L, t, depth, side, rng, parent) {
+          const c = this.ctx;
+          const shape = c.pick("antler", rng);
+          const beam = c.limb(
+            shape,
+            start,
+            dir,
+            L,
+            t,
+            "antler",
+            "accent",
+            1,
+            parent,
+          );
+          if (depth <= 1) return;
+          const nb = rng.int(1, 3);
+          // Branches grow from the beam's real axis (the beam may have been nudged into the head when it was welded on).
+          const base = beam.center
+            .clone()
+            .addScaledVector(beam.D, -beam.size.y * beam.def.yBase);
+          for (let k = 0; k < nb; k++) {
+            const f = lerp(0.3, 0.8, (k + 0.5) / nb);
+            const bs = base.clone().addScaledVector(beam.D, L * f);
+            let axis = new V3().crossVectors(dir, new V3(0, 0, 1));
+            if (axis.lengthSq() < 0.01)
+              axis = new V3().crossVectors(dir, X_AXIS);
+            axis.normalize().applyAxisAngle(dir, rng.range(-0.8, 0.8));
+            const ang = rng.range(0.5, 0.95) * (k % 2 === 0 ? side : -side);
+            const bd = dir.clone().applyAxisAngle(axis, ang).normalize();
+            this.antler(
+              bs,
+              bd,
+              L * rng.range(0.4, 0.55),
+              t * 0.72,
+              depth - 1,
+              side,
+              rng,
+              beam,
+            );
+          }
+        }
+      }
+
+      /* ---- Legs & arms ------------------------------------------------------- */
+      /**
+       * Appendages never touch each other. Each limb is first tried in its natural pose; if it would touch an earlier limb it
+       * is "splayed" (outward and fore/aft, like a spider's legs) in growing steps. If some limb still cannot be separated,
+       * buildCreature() lengthens the body fore-and-aft and the limbs are redistributed along it.
+       */
+      class LimbBuilder extends BodyPartBuilder {
+        constructor(ctx) {
+          super(ctx);
+          this.limbs = [];
+        } // the parts of every finished limb
+
+        build() {
+          const c = this.ctx;
+          this.body = c.trunk.concat(
+            c.heads.filter((h) => !c.trunk.includes(h)),
+          ); // limb roots buried in the body don't count
+          const ref = c.ref;
+          this.clear = 0.02 * Math.min(ref.W, ref.H); // required air gap between limbs
+          const r = c.rng.fork("ends");
+          this.handShape = c.pick("hand", r);
+          this.clawShape = c.pick("claw", r);
+          this.legs();
+          this.arms();
+        }
+
+        /** Furthest reach of the whole trunk along world axis 'y' (vertical) or 'z' (fore-aft): [high end, low end]. */
+        span(axis) {
+          const dir = axis === "z" ? Z_AXIS : UP;
+          let hi = -Infinity,
+            lo = Infinity;
+          for (const t of this.ctx.trunk) {
+            hi = Math.max(hi, t.hit(dir)[axis]);
+            lo = Math.min(lo, t.hit(dir.clone().negate())[axis]);
+          }
+          return [hi, lo];
+        }
+        /** The trunk segment nearest `target` along the axis, and the offset that moves a probe ray there (kept off a segment's pointed ends). */
+        along(axis, target) {
+          let seg = null,
+            best = Infinity;
+          for (const t of this.ctx.trunk) {
+            const d = Math.abs(t.center[axis] - target);
+            if (d < best) {
+              best = d;
+              seg = t;
+            }
+          }
+          const reach =
+            {
+              octa: 0.45,
+              tetra: 0.4,
+              dodeca: 0.7,
+              sphere: 0.75,
+              capsuleZ: 0.8,
+              cylinderZ: 0.9,
+            }[seg.shape] || 0.7;
+          const lim = reach * seg.size.z; // local Z is the length of a torso segment
+          const off = new V3();
+          off[axis] = clamp(target - seg.center[axis], -lim, lim);
+          return { seg, off };
+        }
+
+        /** Fraction of the body length, from each end, where a torso shape is too narrow to mount a limb row. */
+        static endMargin(part) {
+          return (
+            {
+              octa: 0.32,
+              tetra: 0.32,
+              dodeca: 0.2,
+              sphere: 0.2,
+              capsuleZ: 0.14,
+              cylinderZ: 0.08,
+            }[part.shape] || 0.15
+          );
+        }
+
+        /** Vertical distance a chain of segments covers (all but the last overlap the next by 22%). */
+        static dropOf(dirs, lens) {
+          return dirs.reduce(
+            (acc, d, k) =>
+              acc + (k < dirs.length - 1 ? 0.78 : 1) * lens[k] * Math.abs(d.y),
+            0,
+          );
+        }
+        /** Rotate a limb direction away from its neighbours: outward (x) and fore/aft (z). */
+        static splay(dir, side, out, tilt) {
+          return new V3(dir.x + side * out, dir.y, dir.z + tilt).normalize();
+        }
+        /** Poses to try, mildest first: [outward splay, fore/aft tilt, root spread]. `fore` > 0 tilts toward the front of the body first. */
+        static candidates(fore, roots) {
+          const f = fore >= 0 ? 1 : -1,
+            list = [];
+          for (const root of roots)
+            for (const o of [0, 0.2, 0.4, 0.7, 1.0, 1.5, 2.2, 3.2])
+              for (const t of [0, 0.35, -0.35, 0.8, -0.8])
+                list.push([o, t * f, root]);
+          return list;
+        }
+
+        /** Build one limb with `make(out, tilt, root)`, using the first pose that clears every earlier limb. */
+        placeLimb(fore, make, roots = [0.6]) {
+          const c = this.ctx,
+            cands = LimbBuilder.candidates(fore, roots);
+          for (const cand of cands) {
+            const mark = c.mark();
+            make(cand[0], cand[1], cand[2]);
+            const mine = c.partsSince(mark);
+            if (
+              !this.limbs.some((L) =>
+                groupsTouch(mine, L, this.body, this.clear),
+              )
+            ) {
+              this.limbs.push(mine);
+              return;
+            }
+            c.rollback(mark);
+          }
+          // Nothing cleared its neighbours: keep the natural pose and report it, so a longer body can be tried.
+          const mark = c.mark();
+          make(0, 0, 0.6);
+          this.limbs.push(c.partsSince(mark));
+          c.contacts++;
+        }
+
+        legs() {
+          const c = this.ctx,
+            s = c.spec;
+          if (!s.legs) return;
+          const rng = c.rng.fork("legs");
+          const trunk = c.trunk,
+            ref = c.ref,
+            upright = s.posture === "upright";
+          const rows = Math.ceil(s.legs / 2);
+          const thick0 =
+            clamp(0.3 * Math.min(ref.W, ref.H), 0.05, 10) *
+            rng.range(0.85, 1.2) *
+            limbCrowd(rows) *
+            c.thin;
+          const len = upright
+            ? ref.L * rng.range(1.0, 1.5)
+            : ref.H * rng.range(1.2, 2.0);
+          const shape = c.pick("limb", rng);
+          // Rows of legs are spread evenly front-to-back: over the whole trunk, or over the pelvis of an upright body.
+          const [zFront, zRear] = this.span("z");
+          const zMid = lerp(zFront, zRear, 0.5),
+            zLen = zFront - zRear;
+          const mF = LimbBuilder.endMargin(trunk[0]),
+            mR = LimbBuilder.endMargin(trunk[trunk.length - 1]);
+          const zLo = upright
+            ? zMid + zLen * 0.38
+            : zFront - zLen * Math.max(0.12, mF);
+          const zHi = upright
+            ? zMid - zLen * 0.38
+            : zRear + zLen * Math.max(0.12, mR);
+          const lens = s.legSegs === 1 ? [len] : [len * 0.55, len * 0.55];
+
+          const plan = [];
+          for (let i = 0; i < s.legs; i++) {
+            const side = i % 2 === 0 ? 1 : -1,
+              row = Math.floor(i / 2);
+            const rt = rows === 1 ? 0.5 : row / (rows - 1);
+            const zt = rows === 1 ? zMid : lerp(zLo, zHi, rt);
+            let seg, off;
+            if (upright) {
+              // legs hang from the lowest segment, kept within its depth (local Y is world depth for an upright body)
+              seg = trunk[trunk.length - 1];
+              const lim = 0.6 * seg.size.y;
+              off = new V3(0, 0, clamp(zt - seg.center.z, -lim, lim));
+            } else ({ seg, off } = this.along("z", zt));
+            const jit = Array.from({ length: 4 }, () => rng.range(-0.1, 0.1)); // drawn once so retries don't reshuffle the stream
+            const natural =
+              s.legSegs === 1
+                ? [new V3(side * 0.35 + jit[0], -1, 0.1 + jit[1]).normalize()]
+                : [
+                    new V3(side * 0.45 + jit[0], -1, 0.25 + jit[1]).normalize(),
+                    new V3(side * 0.05 + jit[2], -1, -0.2 + jit[3]).normalize(),
+                  ];
+            plan.push({
+              side,
+              seg,
+              off,
+              fore: rows === 1 ? 0 : lerp(1, -1, rt),
+              natural,
+              start: seg.hit(new V3(side * 0.6, -1, 0), off, thick0 * 0.9),
+            });
+          }
+          // Every foot meets the same ground plane: the highest root gets the longest leg.
+          const nominal = LimbBuilder.dropOf(plan[0].natural, lens);
+          const ground = Math.min(...plan.map((p) => p.start.y)) - nominal;
+
+          for (const L of plan) {
+            this.placeLimb(
+              L.fore,
+              (out, tilt, root) => {
+                const start =
+                  root === 0.6
+                    ? L.start
+                    : L.seg.hit(
+                        new V3(L.side * root, -1, 0),
+                        L.off,
+                        thick0 * 0.9 * Math.min(1, 0.8 / root),
+                      ); // wider-set hips (sunk less, so they really move apart)
+                const dirs = L.natural.map((d) =>
+                  LimbBuilder.splay(d, L.side, out, tilt),
+                );
+                const g = clamp(
+                  (start.y - ground) / LimbBuilder.dropOf(dirs, lens),
+                  0.6,
+                  2.8,
+                ); // splayed legs lengthen to still reach the ground
+                const res = c.chain(
+                  shape,
+                  start,
+                  dirs,
+                  lens.map((l) => l * g),
+                  thick0,
+                  "leg",
+                  "limb",
+                  L.seg,
+                );
+                c.legParts.push(...res.parts);
+                this.terminus(res, s.legEnd, true);
+              },
+              [0.6, 1.0, 1.6, 2.6, 4.0],
+            );
+          }
+        }
+
+        arms() {
+          const c = this.ctx,
+            s = c.spec;
+          if (!s.arms) return;
+          const rng = c.rng.fork("arms");
+          const ref = c.ref,
+            upright = s.posture === "upright";
+          const rows = Math.ceil(s.arms / 2);
+          let thick0 =
+            clamp(0.24 * Math.min(ref.W, ref.H), 0.04, 10) *
+            rng.range(0.85, 1.2) *
+            limbCrowd(rows) *
+            c.thin;
+          const len = upright
+            ? ref.L * rng.range(0.7, 1.2)
+            : ref.H * rng.range(1.0, 1.6);
+          const shape = c.pick("limb", rng);
+          // Shoulders: rows are spread evenly down the chest of an upright body, or along the front of a horizontal one.
+          const [yTop, yBot] = this.span("y"),
+            [zFront, zRear] = this.span("z");
+          const lens = s.armSegs === 1 ? [len] : [len * 0.55, len * 0.55];
+          // Shoulder rows stay in the upper part of the body (clear of the hips) and the arms thin out to fit the row spacing.
+          const mF = LimbBuilder.endMargin(c.trunk[0]);
+          const rowLo = upright ? Math.max(0.08, 0.6 * mF) : Math.max(0.1, mF),
+            rowHi = upright ? 0.5 : 0.58;
+          const single = Math.max(0.15, rowLo); // shoulder position when there is only one row
+          if (rows > 1)
+            thick0 = Math.min(
+              thick0,
+              (0.4 *
+                (upright ? yTop - yBot : zFront - zRear) *
+                (rowHi - rowLo)) /
+                (rows - 1),
+            );
+
+          for (let i = 0; i < s.arms; i++) {
+            const side = i % 2 === 0 ? 1 : -1,
+              row = Math.floor(i / 2);
+            const rt = rows === 1 ? 0 : row / (rows - 1);
+            let seg, off, dir0;
+            if (upright) {
+              ({ seg, off } = this.along(
+                "y",
+                lerp(
+                  yTop,
+                  yBot,
+                  rows === 1 ? Math.max(0.2, rowLo) : lerp(rowLo, rowHi, rt),
+                ),
+              ));
+              dir0 = new V3(side, 0, 0.1);
+            } else {
+              ({ seg, off } = this.along(
+                "z",
+                lerp(
+                  zFront,
+                  zRear,
+                  rows === 1 ? single : lerp(rowLo, rowHi, rt),
+                ),
+              ));
+              dir0 = new V3(side, 0.25, 0);
+            }
+            const jit = Array.from({ length: 4 }, () => rng.range(-0.1, 0.1));
+            const fore = rows === 1 ? 0 : lerp(1, -1, rt);
+            const dirs0 = upright
+              ? [
+                  new V3(side * 0.8 + jit[0], -0.55, 0.15 + jit[1]).normalize(),
+                  new V3(
+                    side * 0.15 + jit[2],
+                    -0.75,
+                    0.55 + jit[3],
+                  ).normalize(),
+                ]
+              : [
+                  new V3(side * 0.95 + jit[0], -0.15, 0.3 + jit[1]).normalize(),
+                  new V3(
+                    side * 0.45 + jit[2],
+                    -0.75,
+                    0.55 + jit[3],
+                  ).normalize(),
+                ];
+            const natural = s.armSegs === 1 ? [dirs0[0]] : dirs0;
+            const start = seg.hit(dir0, off, thick0 * 0.9);
+
+            this.placeLimb(fore, (out, tilt) => {
+              const dirs = natural.map((d) =>
+                LimbBuilder.splay(d, side, out, tilt),
+              );
+              const res = c.chain(
+                shape,
+                start,
+                dirs,
+                lens,
+                thick0,
+                "arm",
+                "limb",
+                seg,
+              );
+              this.terminus(res, s.armEnd, false);
+            });
+          }
+        }
+
+        /** Hand (octahedron or sphere), claw (cone or tetrahedron) or foot (hexahedron) at the end of an appendage. */
+        terminus(res, kind, isLeg) {
+          if (kind === "none") return;
+          const c = this.ctx,
+            t = res.thick,
+            e = res.end,
+            d = res.dir,
+            parent = res.parts[res.parts.length - 1];
+          let part = null;
+          if (kind === "foot" && c.shapes("foot").length) {
+            part = c.add(
+              "hexa",
+              new V3(t * 1.5, t * 0.5, t * 1.5),
+              e.clone().add(new V3(0, -t * 0.25, t * 0.8)),
+              new Q(),
+              "foot",
+              "limb",
+              parent,
+            );
+          } else if (kind === "claw" && this.clawShape) {
+            const dc = isLeg ? new V3(0, -0.45, 1).normalize() : d.clone();
+            part = c.limb(
+              this.clawShape,
+              e.clone().addScaledVector(dc, -t * 0.5),
+              dc,
+              t * 3.2,
+              t * 0.9,
+              "claw",
+              "accent",
+              1,
+              parent,
+            );
+          } else if (kind === "hand" && this.handShape) {
+            part = c.add(
+              this.handShape,
+              new V3(t * 1.4, t * 1.4, t * 1.4),
+              e.clone().addScaledVector(d, t * 0.35),
+              new Q(),
+              "hand",
+              "limb",
+              parent,
+            );
+          }
+          if (part && isLeg) c.legParts.push(part);
+        }
+      }
+
+      /* ---- Protrusions on torso segments ----------------------------------------- */
+      class ProtrusionBuilder extends BodyPartBuilder {
+        build() {
+          const c = this.ctx,
+            s = c.spec;
+          this.wingSeg = c.rng
+            .fork("wingseg")
+            .int(0, Math.min(1, c.trunk.length - 1));
+          this.paired = c.rng.fork("pairedfin").chance(0.7);
+          c.trunk.forEach((seg, i) => {
+            const type = s.protrusionBySeg[i] || "none";
+            if (type === "none") return;
+            this[type](seg, i, c.rng.fork("prot." + i));
+          });
+          if (s.wings) this.wings();
+        }
+
+        bump(seg, i, rng) {
+          const c = this.ctx;
+          for (let k = 0, n = rng.int(1, 3); k < n; k++) {
+            const shape = c.pick("bump", rng);
+            const r = rng.range(0.12, 0.28) * Math.min(seg.size.x, seg.size.y);
+            const dir = seg.D.addScaledVector(seg.S, rng.range(-0.8, 0.8))
+              .addScaledVector(seg.F, rng.range(-0.5, 0.5))
+              .normalize();
+            c.nub(shape, seg.hit(dir), dir, r, "bump", "accent", seg);
+          }
+        }
+
+        fin(seg, i, rng) {
+          const c = this.ctx;
+          const shape = c.pick("fin", rng);
+          const thin = Math.max(0.04, seg.size.x * 0.12);
+          if (i === 0 || rng.chance(0.7)) {
+            // dorsal fin
+            const D = seg.D,
+              F = seg.F;
+            const h = rng.range(0.5, 1.0) * seg.size.y,
+              chord = rng.range(0.45, 0.9) * seg.size.z;
+            const dir = D.clone().addScaledVector(F, -0.3).normalize();
+            const start = seg.hit(D).addScaledVector(dir, -h * 0.3);
+            c.slab(
+              shape,
+              start,
+              dir,
+              h,
+              thin,
+              chord * 0.5,
+              "fin",
+              "accent",
+              F,
+              seg,
+            );
+          }
+          if (i === 0 && this.paired) {
+            // paired side fins
+            for (const side of [1, -1]) {
+              const dir = seg.S.multiplyScalar(side * 0.9)
+                .addScaledVector(seg.D, -0.45)
+                .addScaledVector(seg.F, -0.1)
+                .normalize();
+              const span = rng.range(0.7, 1.3) * seg.size.x * 1.2,
+                chord = rng.range(0.3, 0.6) * seg.size.z;
+              const start = seg.hit(dir).addScaledVector(dir, -span * 0.15);
+              c.slab(
+                shape,
+                start,
+                dir,
+                span,
+                thin,
+                chord * 0.5,
+                "fin",
+                "accent",
+                seg.F,
+                seg,
+              );
+            }
+          }
+        }
+
+        plate(seg, i, rng) {
+          const c = this.ctx,
+            F = seg.F;
+          for (let k = 0, n = rng.int(1, 2); k < n; k++) {
+            const tilt =
+              n === 1
+                ? rng.range(-0.15, 0.15)
+                : (k === 0 ? 1 : -1) * rng.range(0.25, 0.5);
+            const dir = seg.D.addScaledVector(seg.S, tilt).normalize();
+            const tall = rng.range(0.3, 0.6) * seg.size.y;
+            const start = seg.hit(dir).addScaledVector(dir, -tall * 0.6);
+            c.place(
+              "hexa",
+              start,
+              dir,
+              new V3(
+                Math.max(0.05, seg.size.x * 0.09),
+                tall,
+                rng.range(0.25, 0.45) * seg.size.z,
+              ),
+              "plate",
+              "accent",
+              F,
+              seg,
+            );
+          }
+        }
+
+        spike(seg, i, rng) {
+          const c = this.ctx;
+          const shape = c.pick("horn", rng);
+          if (!shape) return;
+          for (let k = 0, n = rng.int(1, 3); k < n; k++) {
+            const dir = seg.D.addScaledVector(seg.S, rng.range(-0.4, 0.4))
+              .addScaledVector(seg.F, rng.range(-0.5, 0.2))
+              .normalize();
+            const len = rng.range(0.35, 0.95) * seg.size.y * 1.2;
+            c.limb(
+              shape,
+              seg.hit(dir).addScaledVector(dir, -len * 0.25),
+              dir,
+              len,
+              len * 0.26,
+              "spike",
+              "accent",
+              1,
+              seg,
+            );
+          }
+        }
+
+        /**
+         * Wings: a pair of 1-3 segments. Each extra segment is 25-75% of the one before it, and the chain can curve (like a
+         * tail). Size is 1x to 4x the original. Wings are tilted upward, then shrunk, until nothing dips below the feet
+         * (Aquans have no ground, so they are exempt).
+         */
+        wings() {
+          const c = this.ctx,
+            s = c.spec;
+          const seg = c.trunk[this.wingSeg];
+          const rng = c.rng.fork("wing");
+          const shape = c.pick("wing", rng);
+          if (!shape) return;
+          const k = rng.range(1, 4);
+          const span = rng.range(1.4, 2.4) * seg.size.x * k;
+          const chord = rng.range(0.5, 0.9) * seg.size.z * k;
+          const thin = Math.max(0.04, seg.size.y * 0.08);
+          const ratios = Array.from(
+            { length: Math.max(0, s.wingSegs - 1) },
+            () => rng.range(0.25, 0.75),
+          );
+          const bend = rng.range(-0.5, 0.5),
+            sweep = rng.range(-0.3, 0.3);
+          const S = seg.S,
+            D = seg.D,
+            F = seg.F;
+
+          const buildWing = (side, raise, shrink) => {
+            let dir = new V3()
+              .addScaledVector(S, side * 0.85)
+              .addScaledVector(D, 0.5)
+              .addScaledVector(F, -0.1)
+              .addScaledVector(UP, raise)
+              .normalize();
+            let len = span * shrink,
+              ch = chord * shrink,
+              prev = seg;
+            let start = seg.hit(dir).addScaledVector(dir, -len * 0.12);
+            for (let j = 0; j < s.wingSegs; j++) {
+              if (j > 0) {
+                len *= ratios[j - 1];
+                ch *= ratios[j - 1];
+              }
+              prev = c.slab(
+                shape,
+                start,
+                dir,
+                len,
+                thin,
+                ch * 0.5,
+                "wing",
+                "accent",
+                F,
+                prev,
+              );
+              const end = c.tip(prev);
+              dir = dir
+                .clone()
+                .applyAxisAngle(F, side * (bend + raise * 0.15))
+                .applyAxisAngle(D, side * sweep)
+                .normalize();
+              start = end.clone().addScaledVector(dir, -len * 0.22);
+            }
+          };
+
+          const attempts = [0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.2, 3.5, 6]
+            .map((r) => [r, 1])
+            .concat([0.8, 0.62, 0.48].map((sh) => [6, sh]));
+          for (const side of [1, -1]) {
+            for (let a = 0; a < attempts.length; a++) {
+              const mark = c.mark();
+              buildWing(side, attempts[a][0], attempts[a][1]);
+              if (
+                a === attempts.length - 1 ||
+                c.aboveGround(c.partsSince(mark))
+              )
+                break;
+              c.rollback(mark);
+            }
+          }
+        }
+      }
+
+      /* ---- Tail --------------------------------------------------------------------- */
+      class TailBuilder extends BodyPartBuilder {
+        build() {
+          const c = this.ctx,
+            s = c.spec;
+          if (!s.tail) return;
+          const rng = c.rng.fork("tail");
+          const last = c.trunk[c.trunk.length - 1];
+          const upright = s.posture === "upright";
+          const dir0 = upright
+            ? new V3(0, -0.55, -0.85).normalize()
+            : last.F.negate();
+          const style = s.tailStyle,
+            flat = style === "flat";
+          const shape = c.pick("tail", rng),
+            def = SHAPE_DEFS[shape];
+          const t0 =
+            clamp(0.3 * Math.min(last.size.x, last.size.y), 0.05, 5) *
+            rng.range(0.9, 1.4);
+          const L0 = last.size.z * rng.range(0.8, 1.3);
+          const jit = Array.from({ length: s.tailSegs }, () => [
+            rng.range(-0.05, 0.05),
+            rng.range(-0.15, 0.15),
+            rng.range(-0.08, 0.08),
+          ]);
+
+          const buildTail = (raise, shrink) => {
+            let dir = dir0.clone(),
+              t = t0 * shrink,
+              L = L0 * shrink,
+              lastT = t,
+              lastL = L,
+              prev = last;
+            // A tail that has to be lifted also leaves the body higher up, in case the rear segment itself hangs low.
+            let start = last.hit(
+              dir0.clone().applyAxisAngle(X_AXIS, Math.min(raise, 1.5) * 0.5),
+              null,
+              t * 0.9,
+            );
+            for (let i = 0; i < s.tailSegs; i++) {
+              const k = i === 0 ? 0.5 : 1;
+              const pitch =
+                (style === "droop"
+                  ? -0.22
+                  : style === "upswept"
+                    ? 0.2
+                    : style === "curl"
+                      ? 0.38
+                      : jit[i][0]) *
+                  k +
+                raise * k;
+              const yaw =
+                (flat ? jit[i][1] : jit[i][2]) + (style === "curl" ? 0.08 : 0);
+              dir = dir
+                .clone()
+                .applyAxisAngle(X_AXIS, pitch)
+                .applyAxisAngle(UP, yaw)
+                .normalize();
+              const size = flat
+                ? new V3(t * 1.9, L / (def.yBase + def.yTip), t * 0.4)
+                : new V3(t, L / (def.yBase + def.yTip), t);
+              prev = c.place(
+                shape,
+                start,
+                dir,
+                size,
+                "tail",
+                "limb",
+                null,
+                prev,
+              );
+              lastT = t;
+              lastL = L;
+              start = c.tip(prev).addScaledVector(dir, -L * 0.22);
+              t *= 0.82;
+              L *= 0.9;
+            }
+            const end = start.clone().addScaledVector(dir, lastL * 0.22);
+            this.tailEnd(end, dir, lastT, lastL, c.rng.fork("tailend"), prev);
+          };
+
+          // Tails never hang below the feet (Aquans excepted): lift the whole sweep, then shorten it, until it clears the ground.
+          const attempts = [];
+          for (let a = 0; a < 16; a++) attempts.push([a * 0.1, 1]);
+          for (const sh of [0.85, 0.7, 0.55]) attempts.push([1.5, sh]);
+          for (let a = 0; a < attempts.length; a++) {
+            const mark = c.mark();
+            buildTail(attempts[a][0], attempts[a][1]);
+            if (a === attempts.length - 1 || c.aboveGround(c.partsSince(mark)))
+              break;
+            c.rollback(mark);
+          }
+        }
+
+        tailEnd(e, dir, tl, L, rng, parent) {
+          const c = this.ctx,
+            type = c.spec.tailEnd;
+          if (type === "ball") {
+            const shape = c.pick("ball", rng);
+            const r = Math.max(tl * rng.range(1.4, 2.2), 0.1);
+            if (shape === "capsule")
+              c.limb(
+                shape,
+                e.clone().addScaledVector(dir, -r * 0.4),
+                dir,
+                r * 2.4,
+                r,
+                "tailBall",
+                "accent",
+                1,
+                parent,
+              );
+            else
+              c.add(
+                shape,
+                new V3(r, r, r),
+                e.clone().addScaledVector(dir, r * 0.25),
+                new Q(),
+                "tailBall",
+                "accent",
+                parent,
+              );
+          } else if (type === "fin") {
+            const shape = c.pick("fin", rng);
+            const fl = L * rng.range(0.8, 1.6);
+            const span = Math.max(tl * 2.5, fl * 0.6) * rng.range(0.7, 1.1);
+            const zRef = rng.chance(0.3) ? X_AXIS : UP;
+            c.slab(
+              shape,
+              e.clone().addScaledVector(dir, -fl * 0.35),
+              dir,
+              fl,
+              Math.max(0.04, tl * 0.2),
+              span,
+              "tailFin",
+              "accent",
+              zRef,
+              parent,
+            );
+          } else if (type === "spike") {
+            const shape = c.pick("horn", rng);
+            if (!shape) return;
+            for (let i = 0, n = rng.int(1, 3); i < n; i++) {
+              let axis = new V3().crossVectors(dir, UP);
+              if (axis.lengthSq() < 0.01) axis = X_AXIS.clone();
+              axis.normalize().applyAxisAngle(dir, rng.range(0, 6.28));
+              const sd = dir
+                .clone()
+                .applyAxisAngle(axis, i === 0 ? 0 : rng.range(0.25, 0.6))
+                .normalize();
+              const len = L * rng.range(0.4, 1.1);
+              c.limb(
+                shape,
+                e.clone().addScaledVector(sd, -len * 0.3),
+                sd,
+                len,
+                Math.max(tl, len * 0.15),
+                "tailSpike",
+                "accent",
+                1,
+                parent,
+              );
+            }
+          }
+        }
+      }
+
+      /* ---- Finished creature ---------------------------------------------------------- */
+      class Creature {
+        constructor(builder) {
+          this.spec = builder.spec;
+          this.group = builder.group;
+          this.parts = builder.parts;
+          this.materials = builder.materials;
+          this.contacts = builder.contacts;
+          this.ground = builder.ground;
+          const box = [
+            Infinity,
+            Infinity,
+            Infinity,
+            -Infinity,
+            -Infinity,
+            -Infinity,
+          ];
+          for (const p of this.parts) {
+            const b = prepHull(p).box;
+            for (let i = 0; i < 3; i++) {
+              box[i] = Math.min(box[i], b[i]);
+              box[i + 3] = Math.max(box[i + 3], b[i + 3]);
+            }
+          }
+          const center = new V3(
+            (box[0] + box[3]) / 2,
+            (box[1] + box[4]) / 2,
+            (box[2] + box[5]) / 2,
+          );
+          let r2 = 0;
+          for (const p of this.parts) {
+            const ws = prepHull(p).ws;
+            for (let i = 0; i < ws.length; i += 3)
+              r2 = Math.max(
+                r2,
+                (ws[i] - center.x) ** 2 +
+                  (ws[i + 1] - center.y) ** 2 +
+                  (ws[i + 2] - center.z) ** 2,
+              );
+          }
+          this.group.position.sub(center); // centre on the origin so the camera orbits the middle
+          this.radius = Math.max(Math.sqrt(r2), 0.5);
+          this.groundY =
+            (this.ground > -Infinity ? this.ground : box[1]) - center.y;
+        }
+        setWireframe(on) {
+          for (const m of Object.values(this.materials)) m.wireframe = on;
+        }
+        dispose() {
+          for (const m of Object.values(this.materials)) m.dispose();
+        }
+      }
+
+      /**
+       * Build a creature. Limbs are first splayed apart (spider-style); if some still touch, the body is lengthened
+       * fore-and-aft in steps (and finally the limbs slimmed) and everything is rebuilt, until no limb touches another.
+       */
+      function buildWithRoom(spec, seed) {
+        let best = null;
+        const tries = [
+          [1, 1],
+          [1.25, 1],
+          [1.55, 1],
+          [1.9, 1],
+          [2.4, 1],
+          [3, 1],
+          [3, 0.8],
+          [3, 0.65],
+          [3, 0.5],
+        ]; // [body stretch, limb slimming]
+        for (const [stretch, thin] of tries) {
+          const creature = new CreatureBuilder(
+            spec,
+            seed,
+            stretch,
+            thin,
+          ).build();
+          if (!best || creature.contacts < best.contacts) {
+            if (best) best.dispose();
+            best = creature;
+          } else creature.dispose();
+          if (best.contacts === 0) break;
+        }
+        return best;
+      }
+
+      /** Last resort for a body that cannot carry the requested limbs without touching: it gets one fewer, and the Lore says so. */
+      function buildCreature(spec, seed) {
+        let cur = spec,
+          best = buildWithRoom(cur, seed);
+        while (best.contacts > 0 && cur.arms + cur.legs > 0) {
+          const cut =
+            cur.arms > 0 ? { arms: cur.arms - 1 } : { legs: cur.legs - 1 };
+          cur = cur.with(
+            Object.assign(cut, {
+              fitNote: `Limbs reduced to fit: ${spec.legs} legs and ${spec.arms} arms would touch`,
+            }),
+          );
+          best.dispose();
+          best = buildWithRoom(cur, seed);
+        }
+        return best;
+      }
+      // ==== END CORE ====
+
+      /* ================================================================== *
+       *  UI
+       * ================================================================== */
+      class OrbitView {
+        constructor(camera, dom, onChange) {
+          this.camera = camera;
+          this.dom = dom;
+          this.onChange = onChange;
+          this.target = new V3();
+          this.defaults = { az: 0.55, pol: 1.25, dist: 9 };
+          this.minDist = 1;
+          this.maxDist = 100;
+          this.reset();
+          this.touched = false; // true once the user has moved the camera: a new creature then keeps their view
+          this.pointers = new Map();
+          dom.addEventListener("pointerdown", (e) => {
+            dom.setPointerCapture(e.pointerId);
+            this.pointers.set(e.pointerId, e);
+            this.touched = true;
+          });
+          dom.addEventListener("pointerup", (e) =>
+            this.pointers.delete(e.pointerId),
+          );
+          dom.addEventListener("pointercancel", (e) =>
+            this.pointers.delete(e.pointerId),
+          );
+          dom.addEventListener("pointermove", (e) => this.onMove(e));
+          dom.addEventListener(
+            "wheel",
+            (e) => {
+              e.preventDefault();
+              this.touched = true;
+              this.dist = clamp(
+                this.dist * Math.exp(e.deltaY * 0.001),
+                this.minDist,
+                this.maxDist,
+              );
+              this.apply();
+            },
+            { passive: false },
+          );
+        }
+        onMove(e) {
+          const prev = this.pointers.get(e.pointerId);
+          if (!prev) return;
+          if (this.pointers.size === 1) {
+            this.az -= (e.clientX - prev.clientX) * 0.01;
+            this.pol = clamp(
+              this.pol - (e.clientY - prev.clientY) * 0.01,
+              0.05,
+              Math.PI - 0.05,
+            );
+          } else if (this.pointers.size === 2) {
+            // pinch zoom
+            const other = [...this.pointers.values()].find(
+              (p) => p.pointerId !== e.pointerId,
+            );
+            const d0 = Math.hypot(
+              prev.clientX - other.clientX,
+              prev.clientY - other.clientY,
+            );
+            const d1 = Math.hypot(
+              e.clientX - other.clientX,
+              e.clientY - other.clientY,
+            );
+            if (d1 > 0)
+              this.dist = clamp(
+                (this.dist * d0) / d1,
+                this.minDist,
+                this.maxDist,
+              );
+          }
+          this.pointers.set(e.pointerId, e);
+          this.apply();
+        }
+        setFit(radius, fovDeg, aspect) {
+          const vfov = (fovDeg * Math.PI) / 180;
+          const eff =
+            aspect < 1 ? 2 * Math.atan(Math.tan(vfov / 2) * aspect) : vfov;
+          this.defaults.dist = (radius / Math.sin(eff / 2)) * 1.08;
+          this.minDist = radius * 0.6;
+          this.maxDist = this.defaults.dist * 5;
+        }
+        reset() {
+          Object.assign(this, {
+            az: this.defaults.az,
+            pol: this.defaults.pol,
+            dist: this.defaults.dist,
+            touched: false,
+          });
+          this.apply();
+        }
+        apply() {
+          const sp = Math.sin(this.pol);
+          this.camera.position.set(
+            this.target.x + this.dist * sp * Math.sin(this.az),
+            this.target.y + this.dist * Math.cos(this.pol),
+            this.target.z + this.dist * sp * Math.cos(this.az),
+          );
+          this.camera.lookAt(this.target);
+          this.onChange();
+        }
+      }
+
+      const AUTO = [["auto", "Auto"]];
+      const nums = (a, b) => {
+        const o = [];
+        for (let i = a; i <= b; i++) o.push([String(i), String(i)]);
+        return o;
+      };
+      const YESNO = [
+        ["auto", "Auto"],
+        ["yes", "Yes"],
+        ["no", "No"],
+      ];
+      const SCHEMA = [
+        {
+          title: "Creature",
+          fields: [
+            {
+              key: "type",
+              label: "Type",
+              def: "random",
+              options: [
+                ["random", "Random"],
+                ["aberration", "Aberration"],
+                ["animal", "Animal"],
+                ["aquan", "Aquan"],
+                ["biped", "Biped"],
+                ["blob", "Blob"],
+                ["construct", "Construct"],
+                ["dragon", "Dragon"],
+                ["hexaped", "Hexaped"],
+                ["insectoid", "Insectoid"],
+                ["quadruped", "Quadruped"],
+                ["serpentine", "Serpentine"],
+              ],
+            },
+          ],
+        },
+        {
+          title: "Head",
+          fields: [
+            { key: "heads", label: "Heads", def: "1", options: nums(1, 4) },
+            {
+              key: "eyes",
+              label: "Eyes per head",
+              def: "auto",
+              options: AUTO.concat(nums(0, 8)),
+            },
+            {
+              key: "eyestalks",
+              label: "Eyestalks",
+              def: "auto",
+              options: YESNO,
+            },
+            {
+              key: "ears",
+              label: "Ears per head",
+              def: "auto",
+              options: AUTO.concat(nums(0, 6)),
+            },
+            {
+              key: "headAdorn",
+              label: "Adornment",
+              def: "auto",
+              options: AUTO.concat([
+                ["none", "None"],
+                ["antlers", "Antlers"],
+                ["horns", "Horns"],
+                ["spikes", "Spikes"],
+              ]),
+            },
+          ],
+        },
+        {
+          title: "Neck",
+          fields: [
+            { key: "neck", label: "Neck", def: "auto", options: YESNO },
+            {
+              key: "neckSegments",
+              label: "Segments",
+              def: "auto",
+              options: AUTO.concat(nums(1, 4)),
+            },
+            {
+              key: "neckAdorn",
+              label: "Adornment",
+              def: "auto",
+              options: AUTO.concat([
+                ["none", "None"],
+                ["bump", "Bumps"],
+                ["fin", "Fins"],
+                ["mane", "Mane"],
+                ["spike", "Spikes"],
+              ]),
+            },
+          ],
+        },
+        {
+          title: "Torso",
+          fields: [
+            { key: "torso", label: "Torso", def: "auto", options: YESNO },
+            {
+              key: "torsoSegments",
+              label: "Segments",
+              def: "auto",
+              options: AUTO.concat(nums(1, 6)),
+            },
+            {
+              key: "protrusion",
+              label: "Protrusion",
+              def: "auto",
+              options: AUTO.concat([
+                ["none", "None"],
+                ["bump", "Bumps"],
+                ["fin", "Fins"],
+                ["plate", "Plates"],
+                ["spike", "Spikes"],
+              ]),
+            },
+          ],
+        },
+        {
+          title: "Wings",
+          fields: [
+            { key: "wings", label: "Wings", def: "auto", options: YESNO },
+            {
+              key: "wingSegments",
+              label: "Segments",
+              def: "auto",
+              options: AUTO.concat(nums(1, 3)),
+            },
+          ],
+        },
+        {
+          title: "Appendages",
+          fields: [
+            {
+              key: "legs",
+              label: "Legs",
+              def: "auto",
+              options: AUTO.concat(nums(0, 8)),
+            },
+            {
+              key: "arms",
+              label: "Arms",
+              def: "auto",
+              options: AUTO.concat(nums(0, 6)),
+            },
+            {
+              key: "limbSegments",
+              label: "Segments per limb",
+              def: "auto",
+              options: AUTO.concat(nums(1, 2)),
+            },
+            {
+              key: "terminus",
+              label: "Limb end",
+              def: "auto",
+              options: AUTO.concat([
+                ["none", "None"],
+                ["claw", "Claw"],
+                ["foot", "Foot"],
+                ["hand", "Hand"],
+              ]),
+            },
+          ],
+        },
+        {
+          title: "Tail",
+          fields: [
+            { key: "tail", label: "Tail", def: "auto", options: YESNO },
+            {
+              key: "tailSegments",
+              label: "Segments",
+              def: "auto",
+              options: AUTO.concat(nums(1, 6)),
+            },
+            {
+              key: "tailEnd",
+              label: "Tail end",
+              def: "auto",
+              options: AUTO.concat([
+                ["none", "None"],
+                ["ball", "Ball"],
+                ["fin", "Fin"],
+                ["spike", "Spikes"],
+              ]),
+            },
+          ],
+        },
+      ];
+
+      class CreatureApp {
+        constructor() {
+          this.viewport = document.getElementById("viewport");
+          this.panel = document.getElementById("panel");
+          this.selects = {};
+          this.creature = null;
+          this.raf = 0;
+
+          this.renderer = new THREE.WebGLRenderer({ antialias: true });
+          this.renderer.setPixelRatio(
+            Math.min(window.devicePixelRatio || 1, 2),
+          );
+          this.viewport.appendChild(this.renderer.domElement);
+
+          this.scene = new THREE.Scene();
+          this.scene.background = new THREE.Color(0x14171f);
+          this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+          this.scene.add(this.camera);
+          this.scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+          this.scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x303040, 0.5));
+          const key = new THREE.DirectionalLight(0xffffff, 0.9);
+          key.position.set(0.6, 1, 1);
+          this.camera.add(key); // headlight: shading stays consistent while orbiting
+          this.helpers = new THREE.Group();
+          this.scene.add(this.helpers);
+
+          this.view = new OrbitView(this.camera, this.renderer.domElement, () =>
+            this.requestRender(),
+          );
+          this.buildPanel();
+          this.loadState();
+          new ResizeObserver(() => this.resize()).observe(this.viewport);
+          this.resize();
+          this.regenerate();
+        }
+
+        /* ---- panel ---- */
+        buildPanel() {
+          const p = this.panel;
+          p.innerHTML = "";
+          // Fixed header (title, lore, seed) above a scrolling list of settings.
+          const top = document.createElement("div");
+          top.id = "panelTop";
+          top.innerHTML = "<h1>CREATURE FORGE</h1>";
+          const scroll = document.createElement("div");
+          scroll.id = "panelScroll";
+          p.append(top, scroll);
+          this.sectionHost = top;
+
+          const info = this.section("Lore");
+          this.summary = document.createElement("pre");
+          this.summary.id = "summary";
+          info.appendChild(this.summary);
+
+          const seedSec = this.section("Seed");
+          this.seedInput = document.createElement("input");
+          this.seedInput.type = "text";
+          this.seedInput.value = String(Math.floor(Math.random() * 1e9));
+          this.seedInput.addEventListener("change", () => this.regenerate());
+          seedSec.appendChild(this.seedInput);
+          const br = document.createElement("div");
+          br.className = "btnrow";
+          br.style.marginTop = "8px";
+          const rnd = this.button(
+            "Randomize",
+            () => {
+              this.seedInput.value = String(Math.floor(Math.random() * 1e9));
+              this.regenerate();
+            },
+            "primary",
+          );
+          const copy = this.button("Copy link", () => this.copyLink());
+          br.append(rnd, copy);
+          seedSec.appendChild(br);
+
+          this.sectionHost = scroll;
+          for (const sec of SCHEMA) {
+            const el = this.section(sec.title);
+            for (const f of sec.fields) {
+              const row = document.createElement("div");
+              row.className = "row";
+              const lab = document.createElement("label");
+              lab.textContent = f.label;
+              lab.htmlFor = "f_" + f.key;
+              const sel = document.createElement("select");
+              sel.id = "f_" + f.key;
+              for (const [v, t] of f.options) sel.add(new Option(t, v));
+              sel.value = f.def;
+              sel.addEventListener("change", () => this.regenerate());
+              this.selects[f.key] = sel;
+              row.append(lab, sel);
+              el.appendChild(row);
+            }
+          }
+
+          const disp = this.section("Display");
+          const radios = document.createElement("div");
+          radios.className = "radios";
+          radios.style.marginBottom = "8px";
+          this.shadeRadios = {};
+          for (const [v, t] of [
+            ["solid", "Solid"],
+            ["wire", "Wireframe"],
+          ]) {
+            const l = document.createElement("label");
+            const r = document.createElement("input");
+            r.type = "radio";
+            r.name = "shading";
+            r.value = v;
+            r.checked = v === "solid";
+            r.addEventListener("change", () => this.applyDisplay());
+            this.shadeRadios[v] = r;
+            l.append(r, t);
+            radios.appendChild(l);
+          }
+          disp.appendChild(radios);
+          const hl = document.createElement("label");
+          hl.style.cssText =
+            "display:flex;gap:6px;align-items:center;margin-bottom:8px;cursor:pointer";
+          this.helperBox = document.createElement("input");
+          this.helperBox.type = "checkbox";
+          this.helperBox.addEventListener("change", () => this.applyDisplay());
+          hl.append(this.helperBox, "Axes & grid (X red, Y green, Z blue)");
+          disp.appendChild(hl);
+          disp.appendChild(this.button("Reset View", () => this.view.reset()));
+        }
+        section(title) {
+          const d = document.createElement("div");
+          d.className = "section";
+          d.innerHTML = `<h2>${title}</h2>`;
+          this.sectionHost.appendChild(d);
+          return d;
+        }
+        button(text, fn, cls) {
+          const b = document.createElement("button");
+          b.textContent = text;
+          b.addEventListener("click", fn);
+          if (cls) b.className = cls;
+          return b;
+        }
+
+        get options() {
+          const o = {};
+          for (const [k, sel] of Object.entries(this.selects)) o[k] = sel.value;
+          return o;
+        }
+
+        /* ---- persistence (URL hash) ---- */
+        loadState() {
+          try {
+            const params = new URLSearchParams(location.hash.slice(1));
+            if (params.has("seed")) this.seedInput.value = params.get("seed");
+            for (const [k, sel] of Object.entries(this.selects)) {
+              const v = params.get(k);
+              if (v !== null && [...sel.options].some((o) => o.value === v))
+                sel.value = v;
+            }
+          } catch (e) {
+            /* ignore */
+          }
+        }
+        saveState() {
+          try {
+            const params = new URLSearchParams();
+            params.set("seed", this.seedInput.value);
+            for (const [k, v] of Object.entries(this.options)) params.set(k, v);
+            history.replaceState(null, "", "#" + params.toString());
+          } catch (e) {
+            /* file:// or sandboxed frames may refuse */
+          }
+        }
+        copyLink() {
+          this.saveState();
+          if (navigator.clipboard)
+            navigator.clipboard.writeText(location.href).catch(() => {});
+        }
+
+        /* ---- generation ---- */
+        regenerate() {
+          const seed = SeededRandom.parse(this.seedInput.value);
+          try {
+            const spec = resolveSpec(this.options, seed);
+            const creature = buildCreature(spec, seed);
+            if (this.creature) {
+              this.scene.remove(this.creature.group);
+              this.creature.dispose();
+            }
+            this.creature = creature;
+            this.scene.add(creature.group);
+            this.view.setFit(
+              creature.radius,
+              this.camera.fov,
+              this.camera.aspect,
+            );
+            if (this.view.touched) {
+              this.view.dist = clamp(
+                this.view.dist,
+                this.view.minDist,
+                this.view.maxDist,
+              );
+              this.view.apply();
+            } else this.view.reset();
+            this.rebuildHelpers();
+            this.applyDisplay();
+            this.summary.className = "";
+            this.summary.textContent =
+              creature.spec.describe().join("\n") +
+              `\nParts: ${creature.parts.length}`;
+            this.saveState();
+          } catch (err) {
+            console.error(err);
+            this.summary.className = "error";
+            this.summary.textContent = "Generation error: " + err.message;
+          }
+          this.requestRender();
+        }
+        rebuildHelpers() {
+          while (this.helpers.children.length)
+            this.helpers.remove(this.helpers.children[0]);
+          const r = this.creature.radius;
+          this.helpers.add(new THREE.AxesHelper(r * 1.3));
+          const grid = new THREE.GridHelper(r * 5, 20, 0x4a5370, 0x2a3040);
+          grid.position.y = this.creature.groundY - 0.01;
+          this.helpers.add(grid);
+        }
+        applyDisplay() {
+          if (this.creature)
+            this.creature.setWireframe(this.shadeRadios.wire.checked);
+          this.helpers.visible = this.helperBox.checked;
+          this.requestRender();
+        }
+
+        /* ---- rendering ---- */
+        resize() {
+          const w = Math.max(1, this.viewport.clientWidth),
+            h = Math.max(1, this.viewport.clientHeight);
+          this.renderer.setSize(w, h, false);
+          this.camera.aspect = w / h;
+          this.camera.updateProjectionMatrix();
+          if (this.creature) {
+            this.view.setFit(
+              this.creature.radius,
+              this.camera.fov,
+              this.camera.aspect,
+            );
+            if (!this.view.touched) this.view.reset();
+          }
+          this.requestRender();
+        }
+        requestRender() {
+          if (this.raf) return;
+          this.raf = requestAnimationFrame(() => {
+            this.raf = 0;
+            this.renderer.render(this.scene, this.camera);
+          });
+        }
+      }
+
+      new CreatureApp();
+    </script>
+  </body>
+</html>

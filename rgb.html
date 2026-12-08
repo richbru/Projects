@@ -1,0 +1,259 @@
+<!doctype html>
+
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="x/apple-touch-icon.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href="x/favicon-32x32.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="16x16"
+      href="x/favicon-16x16.png"
+    />
+    <link rel="manifest" href="x/site.webmanifest" />
+    <link
+      rel="stylesheet"
+      href="https://ajax.googleapis.com/ajax/libs/jqueryui/1.14.1/themes/smoothness/jquery-ui.css"
+    />
+    <title>RGB Complementer</title>
+    <style>
+      * {
+        font-family: monospace;
+        font-size: 12pt;
+      }
+
+      #sliders,
+      #values {
+        float: left;
+        margin-bottom: 30px;
+      }
+
+      .info {
+        background-color: transparent !important;
+        margin-left: 530px;
+      }
+
+      #values {
+        margin-left: 150px;
+      }
+
+      #red,
+      #green,
+      #blue {
+        height: 30px;
+        margin-bottom: 10px;
+        margin-left: 20px;
+        width: 512px;
+      }
+
+      #red .ui-slider-range {
+        background: #f00;
+      }
+
+      #green .ui-slider-range {
+        background: #0f0;
+      }
+
+      #blue .ui-slider-range {
+        background: #00f;
+      }
+
+      #red span,
+      #green span,
+      #blue span {
+        background: #ccc;
+        height: 38px;
+        margin-top: 1px;
+        width: 10px;
+      }
+
+      #swatches {
+        clear: both;
+      }
+
+      #swatches > div {
+        border: solid 1px #ccc;
+        float: left;
+        margin-right: 20px;
+        padding: 60px;
+        padding-left: 100px;
+        padding-right: 100px;
+      }
+
+      #bg-1,
+      #bg-2 {
+        background-color: #fff;
+      }
+
+      #bg-3 {
+        background-color: #7f7f7f;
+      }
+
+      #bg-4 {
+        background-color: #000;
+      }
+
+      .rgb-swatch,
+      .com-swatch {
+        height: 114px;
+        width: 120px;
+      }
+
+      .spacer {
+        clear: both;
+        padding-top: 20px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div>RGB Complementer</div>
+    <br />
+
+    <div id="sliders">
+      <div id="red">
+        <span id="red-val" class="info"></span>
+      </div>
+      <div id="green">
+        <span id="green-val" class="info"></span>
+      </div>
+      <div id="blue">
+        <span id="blue-val" class="info"></span>
+      </div>
+    </div>
+
+    <div id="values">
+      Color: <span id="rgb-hex"></span><br />
+      Complement: <span id="com-hex"></span><br />
+      Custom Background: <input id="custom" type="text" value="#69c" /><br />
+      (for the first swatch set)
+    </div>
+
+    <div id="swatches">
+      <div id="bg-1" class="sample">
+        <div class="rgb-swatch"></div>
+        <div class="com-swatch"></div>
+      </div>
+      <div id="bg-2" class="sample">
+        <div class="rgb-swatch"></div>
+        <div class="com-swatch"></div>
+      </div>
+      <div id="bg-3" class="sample">
+        <div class="rgb-swatch"></div>
+        <div class="com-swatch"></div>
+      </div>
+      <div id="bg-4" class="sample">
+        <div class="rgb-swatch"></div>
+        <div class="com-swatch"></div>
+      </div>
+    </div>
+
+    <div class="spacer">&nbsp;</div>
+    Color Theory says every color has its complementary color.<br />
+    However, web colors are different than normal ("paint") colors.<br />
+    For example, the normal complementary color for red is green;<br />
+    however, for web colors the complementary color for red is actually cyan,<br />
+    and the complementary color for green is magenta!
+    <br />
+    <br />
+    This tools was created for just that purpose.<br />
+    You can set the first swatch group's background to a custom color as
+    desired.
+    <br />
+    The 2nd swatch group is set to a white background, the 3rd swatch group is
+    set to a medium grey background,<br />
+    and the 4th swatch group is set to a black background.
+
+    <div class="spacer">&nbsp;</div>
+    <br />
+    <br />
+    <br />
+    <br />
+    <br />
+    <br />
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.14.1/jquery-ui.min.js"></script>
+    <script defer>
+      const value = `value`,
+        custom = $(`#custom`),
+        red = $(`#red`),
+        redVal = $(`#red-val`),
+        green = $(`#green`),
+        greenVal = $(`#green-val`),
+        blue = $(`#blue`),
+        blueVal = $(`#blue-val`),
+        rgbHex = $(`#rgb-hex`),
+        comHex = $(`#com-hex`),
+        bg1 = $(`#bg-1`),
+        rgbSwatch = $(`.rgb-swatch`),
+        comSwatch = $(`.com-swatch`);
+
+      const alt = (c) => {
+        return 255 - c;
+      };
+
+      const hex = (x) => {
+        const hx = x.toString(16);
+        return hx.length === 1 ? `0${hx}` : hx;
+      };
+
+      const toHex = (r, g, b) => {
+        return `#${[hex(r), hex(g), hex(b)].join(``).toLowerCase()}`;
+      };
+
+      const go = () => {
+        const r = red.slider(value),
+          g = green.slider(value),
+          b = blue.slider(value),
+          rgb = toHex(r, g, b),
+          com = toHex(alt(r), alt(g), alt(b));
+        redVal.html(`R:&nbsp;${r}`);
+        greenVal.html(`G:&nbsp;${g}`);
+        blueVal.html(`B:&nbsp;${b}`);
+        rgbSwatch.css(`background-color`, `#${rgb}`);
+        rgbHex.html(rgb);
+        comSwatch.css(`background-color`, `#${com}`);
+        comHex.html(com);
+      };
+
+      const bg = () => {
+        const val = custom.val();
+        bg1.css(`background-color`, val.indexOf(`#`) > -1 ? val : `#${val}`);
+      };
+
+      setTimeout(() => {
+        $(() => {
+          $(`#red, #green, #blue`).slider({
+            orientation: `horizontal`,
+            range: `min`,
+            max: 255,
+            value: 0,
+            slide: go,
+            change: go,
+          });
+          custom.on(`change`, bg);
+          bg();
+          go();
+        });
+      }, 100);
+    </script>
+  </body>
+</html>

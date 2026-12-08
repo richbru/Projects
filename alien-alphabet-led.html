@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alien 16-Segment LED Alphabet</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --accent: #58a6ff;
+      --muted: #8b949e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    #canvas-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.5in; /* ≥ ½-inch margin */
+      background: #010409;
+      min-width: 0;
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 1in);
+      box-shadow: 0 0 40px rgba(0,0,0,0.6);
+      border-radius: 4px;
+    }
+
+    #ui {
+      width: 340px;
+      min-width: 340px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow-y: auto;
+      height: 100vh;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+
+    .race-name {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 4px;
+      word-break: break-word;
+      min-height: 1.6em;
+    }
+
+    .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 9px 12px;
+      font-size: 0.95rem;
+      font-family: ui-monospace, 'Cascadia Code', monospace;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(88,166,255,0.25);
+    }
+
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row input { flex: 1; }
+
+    button {
+      background: #21262d;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    button:hover { background: #30363d; border-color: #8b949e; }
+    button.primary {
+      background: #238636;
+      border-color: #2ea043;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover { background: #2ea043; }
+
+    .color-row { display: flex; align-items: center; gap: 10px; }
+    .color-swatch {
+      width: 36px; height: 36px;
+      border-radius: 6px;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .color-swatch:hover { border-color: var(--accent); }
+
+    input[type="color"] {
+      position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .stats {
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 4px 0;
+    }
+
+    .footer {
+      margin-top: auto;
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .seg-diagram {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.35;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap">
+    <canvas id="c"></canvas>
+  </div>
+
+  <aside id="ui">
+    <div>
+      <h1>16-Segment LED Alphabet</h1>
+      <div class="race-name" id="raceName">—</div>
+    </div>
+
+    <div>
+      <div class="label">Seed (copy to recreate)</div>
+      <div class="row">
+        <input type="text" id="seedInput" spellcheck="false" autocomplete="off">
+        <button id="copyBtn" title="Copy seed">Copy</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="label">Letters (12–42)</div>
+      <input type="number" id="countInput" min="12" max="42" value="24">
+    </div>
+
+    <div>
+      <div class="label">Background</div>
+      <div class="color-row">
+        <div class="color-swatch" id="bgSwatch" style="background:#000000"></div>
+        <input type="text" id="bgHex" value="#000000" maxlength="7">
+        <input type="color" id="bgPicker" value="#000000">
+      </div>
+    </div>
+
+    <div>
+      <div class="label">LED off / dark</div>
+      <div class="color-row">
+        <div class="color-swatch" id="offSwatch" style="background:#0f0f0f"></div>
+        <input type="text" id="offHex" value="#0f0f0f" maxlength="7">
+        <input type="color" id="offPicker" value="#0f0f0f">
+      </div>
+    </div>
+
+    <div>
+      <div class="label">LED on / lit</div>
+      <div class="color-row">
+        <div class="color-swatch" id="onSwatch" style="background:#9900ff"></div>
+        <input type="text" id="onHex" value="#9900ff" maxlength="7">
+        <input type="color" id="onPicker" value="#9900ff">
+      </div>
+    </div>
+
+    <button class="primary" id="generateBtn">Generate New Alphabet</button>
+    <button id="redrawBtn">Redraw with Current Seed</button>
+
+    <div class="stats">
+      <span id="letterCount">24 glyphs</span>
+      <span id="styleName">—</span>
+    </div>
+
+    <div class="seg-diagram">
+      16-segment layout:<br>
+      A1 A2 (top) · D1 D2 (bottom)<br>
+      G1 G2 (mid horiz) · F B (left)<br>
+      I L (vert center) · E C (right)<br>
+      H J K M (4 diagonals)
+    </div>
+
+    <hr>
+    <p class="hint">
+      Every glyph is built from the same 16 LED segments. The alien race controls segment geometry, glow, thickness and lighting bias. The seed fully determines race, style and every segment pattern.
+    </p>
+
+    <div class="footer">Pure HTML · CSS · Canvas · JS</div>
+  </aside>
+
+  <script>
+    // ─── Seedable PRNG ────────────────────────────────────────────────────
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function hashString(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    // ─── Race names ───────────────────────────────────────────────────────
+    const PREFIXES = [
+      "Zor","Kly","Vex","Qor","Nyx","Thal","Xor","Pha","Dre","Ul","Syl","Grax",
+      "Myr","Teth","Vor","Kel","Ryn","Axx","Zeth","Quor","Lir","Nex","Skar","Yth"
+    ];
+    const MIDDLES = ["a","e","i","o","u","ae","ai","ei","ou","ya","ith","ath","or","ul","yn"];
+    const SUFFIXES = ["ari","ox","ian","ul","ith","on","ax","eq","or","yn","ath","is","um","ek","ir"];
+    const TITLES = [
+      "Collective","Hive","Dominion","Conclave","Ascendancy","Federation",
+      "Cabal","Order","Sphere","Continuum","Legion","Enclave"
+    ];
+
+    function generateRaceName(rng) {
+      const p = PREFIXES[Math.floor(rng() * PREFIXES.length)];
+      const m = MIDDLES[Math.floor(rng() * MIDDLES.length)];
+      const s = SUFFIXES[Math.floor(rng() * SUFFIXES.length)];
+      const t = TITLES[Math.floor(rng() * TITLES.length)];
+      const form = Math.floor(rng() * 3);
+      if (form === 0) return `${p}${m}${s} ${t}`;
+      if (form === 1) return `The ${p}${s}`;
+      return `${p}${m}${s}`;
+    }
+
+    // ─── 16-segment definitions ───────────────────────────────────────────
+    // Normalized coordinates: cell is 0..1 in both axes.
+    // Segments are defined as polygons (arrays of [x,y] points) relative to
+    // a unit square. Thickness is applied later by the style.
+    //
+    // Layout (classic 16-segment):
+    //   A1 ──── A2
+    //  F│ H   J │B
+    //   │  ╲ ╱  │
+    //  G1── I ──G2
+    //   │  ╱ ╲  │
+    //  E│ K   M │C
+    //   D1 ──── D2
+    //
+    // Vertical center split into I (upper) and L (lower).
+    // Left: F (upper), E (lower). Right: B (upper), C (lower).
+
+    // Base thin centerline paths (will be thickened by style)
+    const SEG_PATHS = {
+      // Top horizontal split
+      A1: [[0.12,0.08],[0.48,0.08]],
+      A2: [[0.52,0.08],[0.88,0.08]],
+      // Bottom horizontal split
+      D1: [[0.12,0.92],[0.48,0.92]],
+      D2: [[0.52,0.92],[0.88,0.92]],
+      // Middle horizontal split
+      G1: [[0.12,0.50],[0.48,0.50]],
+      G2: [[0.52,0.50],[0.88,0.50]],
+      // Left verticals
+      F:  [[0.10,0.12],[0.10,0.46]],   // upper left
+      E:  [[0.10,0.54],[0.10,0.88]],   // lower left
+      // Right verticals
+      B:  [[0.90,0.12],[0.90,0.46]],   // upper right
+      C:  [[0.90,0.54],[0.90,0.88]],   // lower right
+      // Vertical center
+      I:  [[0.50,0.12],[0.50,0.46]],   // upper mid
+      L:  [[0.50,0.54],[0.50,0.88]],   // lower mid
+      // Diagonals
+      H:  [[0.14,0.14],[0.46,0.46]],   // upper-left → center
+      J:  [[0.86,0.14],[0.54,0.46]],   // upper-right → center
+      K:  [[0.14,0.86],[0.46,0.54]],   // lower-left → center
+      M:  [[0.86,0.86],[0.54,0.54]]    // lower-right → center
+    };
+
+    const SEG_ORDER = ['A1','A2','B','C','D1','D2','E','F','G1','G2','H','I','J','K','L','M'];
+
+    // ─── Style families (how the segments look) ───────────────────────────
+    const STYLES = [
+      {
+        name: "Classic Calculator",
+        thickness: 0.085,
+        glow: false,
+        roundCaps: true,
+        bias: 0.42,          // probability a segment is lit
+        minOn: 4,
+        maxOn: 11
+      },
+      {
+        name: "Neon Tube",
+        thickness: 0.070,
+        glow: true,
+        glowBlur: 12,
+        roundCaps: true,
+        bias: 0.38,
+        minOn: 3,
+        maxOn: 10
+      },
+      {
+        name: "Sharp Matrix",
+        thickness: 0.095,
+        glow: false,
+        roundCaps: false,
+        bias: 0.48,
+        minOn: 5,
+        maxOn: 12
+      },
+      {
+        name: "Plasma Arc",
+        thickness: 0.060,
+        glow: true,
+        glowBlur: 18,
+        roundCaps: true,
+        bias: 0.35,
+        minOn: 3,
+        maxOn: 9
+      },
+      {
+        name: "Industrial Block",
+        thickness: 0.110,
+        glow: false,
+        roundCaps: false,
+        bias: 0.45,
+        minOn: 5,
+        maxOn: 13
+      },
+      {
+        name: "Ghost Filament",
+        thickness: 0.055,
+        glow: true,
+        glowBlur: 8,
+        roundCaps: true,
+        bias: 0.32,
+        minOn: 2,
+        maxOn: 8
+      },
+      {
+        name: "Heavy Reticle",
+        thickness: 0.100,
+        glow: false,
+        roundCaps: false,
+        bias: 0.50,
+        minOn: 6,
+        maxOn: 14
+      },
+      {
+        name: "Crystal LED",
+        thickness: 0.075,
+        glow: true,
+        glowBlur: 6,
+        roundCaps: false,
+        bias: 0.40,
+        minOn: 4,
+        maxOn: 11
+      }
+    ];
+
+    // ─── Drawing a single segment ─────────────────────────────────────────
+    function drawSegment(ctx, name, x0, y0, size, thickness, roundCaps, color, glow) {
+      const path = SEG_PATHS[name];
+      if (!path) return;
+
+      const [p1, p2] = path;
+      const x1 = x0 + p1[0] * size;
+      const y1 = y0 + p1[1] * size;
+      const x2 = x0 + p2[0] * size;
+      const y2 = y0 + p2[1] * size;
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = thickness * size;
+      ctx.lineCap = roundCaps ? 'round' : 'butt';
+      ctx.lineJoin = 'round';
+
+      if (glow) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = glow;
+      } else {
+        ctx.shadowBlur = 0;
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+    }
+
+    // Draw a full 16-segment character given a bitmask (or array of on/off)
+    function drawLEDChar(ctx, cx, cy, size, onMask, style, colors) {
+      const x0 = cx - size / 2;
+      const y0 = cy - size / 2;
+      const thick = style.thickness;
+      const glowAmt = style.glow ? (style.glowBlur || 10) : 0;
+
+      // First draw all segments in the "off" color (dim background LEDs)
+      for (let i = 0; i < 16; i++) {
+        drawSegment(ctx, SEG_ORDER[i], x0, y0, size, thick, style.roundCaps, colors.off, 0);
+      }
+
+      // Then overdraw the lit ones
+      for (let i = 0; i < 16; i++) {
+        if (onMask[i]) {
+          drawSegment(ctx, SEG_ORDER[i], x0, y0, size, thick, style.roundCaps, colors.on, glowAmt);
+        }
+      }
+    }
+
+    // Generate a random-but-seeded 16-bit pattern with constraints
+    function makePattern(rng, style) {
+      const mask = new Array(16).fill(false);
+      let onCount = 0;
+      const target = style.minOn + Math.floor(rng() * (style.maxOn - style.minOn + 1));
+
+      // First pass with bias
+      for (let i = 0; i < 16; i++) {
+        if (rng() < style.bias) {
+          mask[i] = true;
+          onCount++;
+        }
+      }
+
+      // Force minimum / maximum
+      while (onCount < style.minOn) {
+        const idx = Math.floor(rng() * 16);
+        if (!mask[idx]) { mask[idx] = true; onCount++; }
+      }
+      while (onCount > style.maxOn) {
+        const idx = Math.floor(rng() * 16);
+        if (mask[idx]) { mask[idx] = false; onCount--; }
+      }
+
+      // Guarantee uniqueness is handled by the caller via seed
+      return mask;
+    }
+
+    // ─── Application ──────────────────────────────────────────────────────
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+
+    const seedInput   = document.getElementById('seedInput');
+    const countInput  = document.getElementById('countInput');
+    const raceNameEl  = document.getElementById('raceName');
+    const letterCountEl = document.getElementById('letterCount');
+    const styleNameEl = document.getElementById('styleName');
+
+    const colorMap = {
+      bg:  { hex: document.getElementById('bgHex'),  picker: document.getElementById('bgPicker'),  swatch: document.getElementById('bgSwatch') },
+      off: { hex: document.getElementById('offHex'), picker: document.getElementById('offPicker'), swatch: document.getElementById('offSwatch') },
+      on:  { hex: document.getElementById('onHex'),  picker: document.getElementById('onPicker'),  swatch: document.getElementById('onSwatch') }
+    };
+
+    function isValidHex(v) { return /^#[0-9a-fA-F]{6}$/.test(v); }
+
+    function syncColor(key, value) {
+      if (!isValidHex(value)) return;
+      colorMap[key].hex.value = value;
+      colorMap[key].picker.value = value;
+      colorMap[key].swatch.style.background = value;
+    }
+
+    Object.keys(colorMap).forEach(key => {
+      const { hex, picker, swatch } = colorMap[key];
+      hex.addEventListener('change', () => {
+        let v = hex.value.trim();
+        if (v[0] !== '#') v = '#' + v;
+        if (isValidHex(v)) syncColor(key, v);
+        else hex.value = picker.value;
+      });
+      picker.addEventListener('input', () => syncColor(key, picker.value));
+      swatch.addEventListener('click', () => picker.click());
+    });
+
+    let currentSeed = null;
+    let currentStyle = null;
+    let currentCount = 24;
+    let currentRace = "";
+    let glyphMasks = [];   // stored so redraw keeps the same patterns
+
+    function randomSeed() {
+      return Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0') +
+             Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
+    }
+
+    function generate(seedStr, letterCount) {
+      if (!seedStr || !seedStr.trim()) seedStr = randomSeed();
+      seedStr = seedStr.trim();
+      currentSeed = seedStr;
+      seedInput.value = seedStr;
+
+      const seedNum = hashString(seedStr);
+      const rng = mulberry32(seedNum);
+
+      currentRace = generateRaceName(rng);
+      raceNameEl.textContent = currentRace;
+
+      const styleIdx = Math.floor(rng() * STYLES.length);
+      currentStyle = STYLES[styleIdx];
+      styleNameEl.textContent = currentStyle.name;
+
+      if (letterCount == null) {
+        currentCount = 12 + Math.floor(rng() * 31);
+      } else {
+        currentCount = Math.max(12, Math.min(42, Math.floor(letterCount)));
+      }
+      countInput.value = currentCount;
+      letterCountEl.textContent = currentCount + " glyphs";
+
+      // Generate unique-ish patterns for each glyph
+      const glyphRng = mulberry32(hashString(seedStr + "|glyphs"));
+      glyphMasks = [];
+      const seen = new Set();
+      for (let i = 0; i < currentCount; i++) {
+        let mask, key, attempts = 0;
+        do {
+          mask = makePattern(glyphRng, currentStyle);
+          key = mask.map(b => b ? '1' : '0').join('');
+          attempts++;
+        } while (seen.has(key) && attempts < 40);
+        seen.add(key);
+        glyphMasks.push(mask);
+      }
+
+      drawAlphabet();
+    }
+
+    function drawAlphabet() {
+      const colors = {
+        bg:  colorMap.bg.hex.value,
+        off: colorMap.off.hex.value,
+        on:  colorMap.on.hex.value
+      };
+
+      const wrap = document.getElementById('canvas-wrap');
+      const availW = wrap.clientWidth - 4;
+      const availH = wrap.clientHeight - 4;
+
+      const count = currentCount;
+      let cols = Math.ceil(Math.sqrt(count * (availW / availH)));
+      cols = Math.max(1, Math.min(count, cols));
+      let rows = Math.ceil(count / cols);
+
+      let cell = Math.floor(Math.min(availW / cols, availH / rows));
+      cell = Math.max(100, cell);
+
+      while (cell * cols > availW && cols > 1) {
+        cols--;
+        rows = Math.ceil(count / cols);
+        cell = Math.floor(Math.min(availW / cols, availH / rows));
+        cell = Math.max(100, cell);
+      }
+
+      const canvasW = cols * cell;
+      const canvasH = rows * cell;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width  = canvasW * dpr;
+      canvas.height = canvasH * dpr;
+      canvas.style.width  = canvasW + 'px';
+      canvas.style.height = canvasH + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Background
+      ctx.fillStyle = colors.bg;
+      ctx.fillRect(0, 0, canvasW, canvasH);
+
+      // Optional subtle grid / bezel around each LED character
+      const style = currentStyle;
+      const charSize = cell * 0.78;
+
+      for (let i = 0; i < count; i++) {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const cx = col * cell + cell / 2;
+        const cy = row * cell + cell / 2;
+
+        // faint cell border
+        ctx.strokeStyle = colors.off;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.35;
+        ctx.strokeRect(col * cell + 4, row * cell + 4, cell - 8, cell - 8);
+        ctx.globalAlpha = 1;
+
+        drawLEDChar(ctx, cx, cy, charSize, glyphMasks[i], style, colors);
+      }
+    }
+
+    // ─── Events ───────────────────────────────────────────────────────────
+    document.getElementById('generateBtn').addEventListener('click', () => {
+      const count = parseInt(countInput.value, 10) || 24;
+      generate(randomSeed(), count);
+    });
+
+    document.getElementById('redrawBtn').addEventListener('click', () => {
+      const count = parseInt(countInput.value, 10) || currentCount;
+      generate(seedInput.value || currentSeed, count);
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(seedInput.value);
+        const btn = document.getElementById('copyBtn');
+        btn.textContent = "Copied!";
+        setTimeout(() => btn.textContent = "Copy", 1200);
+      } catch (e) {
+        seedInput.select();
+      }
+    });
+
+    countInput.addEventListener('change', () => {
+      const count = parseInt(countInput.value, 10);
+      if (count >= 12 && count <= 42) {
+        generate(seedInput.value || currentSeed, count);
+      }
+    });
+
+    Object.keys(colorMap).forEach(key => {
+      colorMap[key].hex.addEventListener('change', () => {
+        if (currentSeed) generate(currentSeed, currentCount);
+      });
+      colorMap[key].picker.addEventListener('change', () => {
+        if (currentSeed) generate(currentSeed, currentCount);
+      });
+    });
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (currentSeed) drawAlphabet();
+      }, 150);
+    });
+
+    // Boot
+    generate(randomSeed(), 24);
+  </script>
+</body>
+</html>
