@@ -117,6 +117,18 @@ I'm pretty proud of this generator as it creates some really cool creatures, as 
 
 ---
 
+### https://iq01.xo.je/x/realms.html
+
+A random -- and much inferior! -- attempt at an Ultima-like game.
+This is another AI experiment using Claude.
+It randomly generates a new game using a supplied seed value; using the same value re-generates the same game.
+You can also save your game progress as desired.
+Click the "Help?" button (upper-right) for a list of available commands.
+I will probably expand on this in the future but for now, it is just a nice diversion when I'm bored.
+Have fun!
+
+---
+
 ### https://zen-green.xo.je
 
 This is the homepage I designed for a Seattle-based marijuana retailer.
